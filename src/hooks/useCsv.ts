@@ -12,7 +12,7 @@ import { Alert } from 'react-native';
 export function useExportCsv() {
   return useMutation({
     mutationFn: async () => {
-      const allItems = await db.select({
+      const itemsData = await db.select({
         id: items.id,
         name: items.name,
         quantity: items.quantity,
@@ -23,12 +23,24 @@ export function useExportCsv() {
         updatedAt: items.updated_at,
         alarmAt: items.alarm_at,
         barcode: items.barcode,
-        imageUri: items.image_uri,
       }).from(items)
         .leftJoin(locations, eq(items.location_id, locations.id))
         .leftJoin(categories, eq(items.category_id, categories.id));
 
-      const csvString = Papa.unparse(allItems);
+      const formattedItems = itemsData.map(item => ({
+        '個別id': item.id,
+        '名前': item.name,
+        '数量': item.quantity,
+        '最低数': item.minQuantity,
+        '場所': item.locationName,
+        'カテゴリー': item.categoryName,
+        'メモ': item.memo,
+        '更新日時': item.updatedAt,
+        'アラーム': item.alarmAt,
+        'バーコード番号': item.barcode,
+      }));
+
+      const csvString = Papa.unparse(formattedItems);
 
       const fileUri = `${FileSystem.documentDirectory}items_export.csv`;
       await FileSystem.writeAsStringAsync(fileUri, csvString, {
@@ -88,67 +100,67 @@ export function useImportCsv() {
 
       for (const row of importedItems) {
         let locationId = null;
-        if (row.locationName) {
-          if (locationMap.has(row.locationName)) {
-            locationId = locationMap.get(row.locationName);
+        if (row['場所']) {
+          if (locationMap.has(row['場所'])) {
+            locationId = locationMap.get(row['場所']);
           } else {
             const newId = Crypto.randomUUID();
-            await db.insert(locations).values({ id: newId, name: row.locationName });
-            locationMap.set(row.locationName, newId);
+            await db.insert(locations).values({ id: newId, name: row['場所'] });
+            locationMap.set(row['場所'], newId);
             locationId = newId;
           }
         }
 
         let categoryId = null;
-        if (row.categoryName) {
-          if (categoryMap.has(row.categoryName)) {
-            categoryId = categoryMap.get(row.categoryName);
+        if (row['カテゴリー']) {
+          if (categoryMap.has(row['カテゴリー'])) {
+            categoryId = categoryMap.get(row['カテゴリー']);
           } else {
             const newId = Crypto.randomUUID();
-            await db.insert(categories).values({ id: newId, name: row.categoryName });
-            categoryMap.set(row.categoryName, newId);
+            await db.insert(categories).values({ id: newId, name: row['カテゴリー'] });
+            categoryMap.set(row['カテゴリー'], newId);
             categoryId = newId;
           }
         }
 
-        const itemId = row.id || Crypto.randomUUID();
+        const itemId = row['個別id'] || Crypto.randomUUID();
         
         const existingItem = await db.select().from(items).where(eq(items.id, itemId));
         
-        const parsedQuantity = parseInt(row.quantity, 10);
+        const parsedQuantity = parseInt(row['数量'], 10);
         const quantity = isNaN(parsedQuantity) ? 0 : parsedQuantity;
         
-        const parsedMinQuantity = parseInt(row.minQuantity, 10);
+        const parsedMinQuantity = parseInt(row['最低数'], 10);
         const minQuantity = isNaN(parsedMinQuantity) ? 0 : parsedMinQuantity;
 
         if (existingItem.length > 0) {
           await db.update(items).set({
-            name: row.name || '名称未設定',
+            name: row['名前'] || '名称未設定',
             quantity: quantity,
             min_quantity: minQuantity,
             location_id: locationId,
             category_id: categoryId,
-            memo: row.memo || null,
-            updated_at: row.updatedAt || new Date().toISOString(),
-            alarm_at: row.alarmAt || null,
-            barcode: row.barcode || null,
-            image_uri: row.imageUri || null,
+            memo: row['メモ'] || null,
+            updated_at: row['更新日時'] || new Date().toISOString(),
+            alarm_at: row['アラーム'] || null,
+            barcode: row['バーコード番号'] || null,
+            // image_uriは既存の値を保持するため更新しない
           }).where(eq(items.id, itemId));
         } else {
           await db.insert(items).values({
             id: itemId,
-            name: row.name || '名称未設定',
+            name: row['名前'] || '名称未設定',
             quantity: quantity,
             min_quantity: minQuantity,
             location_id: locationId,
             category_id: categoryId,
-            memo: row.memo || null,
-            updated_at: row.updatedAt || new Date().toISOString(),
-            alarm_at: row.alarmAt || null,
+            memo: row['メモ'] || null,
+            updated_at: row['更新日時'] || new Date().toISOString(),
+            alarm_at: row['アラーム'] || null,
             alarm_message: null,
             notification_id: null,
-            barcode: row.barcode || null,
-            image_uri: row.imageUri || null,
+            barcode: row['バーコード番号'] || null,
+            image_uri: null,
           });
         }
       }
