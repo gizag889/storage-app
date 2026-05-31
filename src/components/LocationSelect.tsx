@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { TextInput as RNTextInput } from 'react-native';
 import { Menu, TouchableRipple, TextInput, Portal, Dialog, Button, useTheme } from 'react-native-paper';
 import { useLocations, useSaveLocation } from '../hooks/useLocations';
 
@@ -13,6 +14,16 @@ export function LocationSelect({ value, onChange }: LocationSelectProps) {
   const [menuVisible, setMenuVisible] = useState(false);
   const [dialogVisible, setDialogVisible] = useState(false);
   const [newLocName, setNewLocName] = useState('');
+  const textInputRef = useRef<RNTextInput>(null);
+
+  useEffect(() => {
+    if (dialogVisible) {
+      const timer = setTimeout(() => {
+        textInputRef.current?.focus();
+      }, 150);
+      return () => clearTimeout(timer);
+    }
+  }, [dialogVisible]);
 
   const saveLocMutation = useSaveLocation();
 
@@ -78,11 +89,11 @@ export function LocationSelect({ value, onChange }: LocationSelectProps) {
           <Dialog.Title>保管場所の追加</Dialog.Title>
           <Dialog.Content>
             <TextInput
+              ref={textInputRef}
               label="場所の名前"
               value={newLocName}
               onChangeText={setNewLocName}
               mode="outlined"
-              autoFocus
               disabled={saveLocMutation.isPending}
             />
           </Dialog.Content>

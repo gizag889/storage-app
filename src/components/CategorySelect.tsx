@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { TextInput as RNTextInput } from 'react-native';
 import { Menu, TouchableRipple, TextInput, Portal, Dialog, Button, useTheme } from 'react-native-paper';
 import { useCategories, useSaveCategory } from '../hooks/useCategories';
 
@@ -13,6 +14,16 @@ export function CategorySelect({ value, onChange }: CategorySelectProps) {
   const [menuVisible, setMenuVisible] = useState(false);
   const [dialogVisible, setDialogVisible] = useState(false);
   const [newCatName, setNewCatName] = useState('');
+  const textInputRef = useRef<RNTextInput>(null);
+
+  useEffect(() => {
+    if (dialogVisible) {
+      const timer = setTimeout(() => {
+        textInputRef.current?.focus();
+      }, 150);
+      return () => clearTimeout(timer);
+    }
+  }, [dialogVisible]);
 
   const saveCatMutation = useSaveCategory();
 
@@ -78,11 +89,11 @@ export function CategorySelect({ value, onChange }: CategorySelectProps) {
           <Dialog.Title>カテゴリーの追加</Dialog.Title>
           <Dialog.Content>
             <TextInput
+              ref={textInputRef}
               label="カテゴリーの名前"
               value={newCatName}
               onChangeText={setNewCatName}
               mode="outlined"
-              autoFocus
               disabled={saveCatMutation.isPending}
             />
           </Dialog.Content>
