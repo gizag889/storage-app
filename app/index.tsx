@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, FlatList, ActivityIndicator } from 'react-native';
-import { FAB, List, Searchbar, Chip, Text, useTheme, Snackbar } from 'react-native-paper';
+import { View, StyleSheet, FlatList, ActivityIndicator, RefreshControl } from 'react-native';
+import { FAB, List, Searchbar, Chip, Text, useTheme, Snackbar, IconButton } from 'react-native-paper';
 import { QuickScanModal } from '../src/components/QuickScanModal';
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { seedDatabase } from '../src/db/seed';
 import { QuantityCounter } from '../src/components/QuantityCounter';
 import { Image } from 'expo-image';
@@ -19,7 +19,7 @@ export default function HomeScreen() {
   const [snackbarMessage, setSnackbarMessage] = useState('');
   const [fabOpen, setFabOpen] = useState(false);
 
-  const { data, isPending, isError, isFetching } = useItems(searchQuery);
+  const { data, isPending, isError, isFetching, refetch } = useItems(searchQuery);
   const mutation = useUpdateItemQuantity();
 
 
@@ -51,6 +51,20 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <IconButton
+              icon="refresh"
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                refetch();
+              }}
+              disabled={isFetching}
+            />
+          ),
+        }}
+      />
       <View style={styles.header}>
         <Searchbar
           placeholder="アイテム名、場所、カテゴリー、バーコードで検索"
@@ -80,6 +94,17 @@ export default function HomeScreen() {
           data={data}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingBottom: 80 }}
+          refreshControl={
+            <RefreshControl
+              refreshing={isFetching}
+              onRefresh={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                refetch();
+              }}
+              colors={[theme.colors.primary]}
+              tintColor={theme.colors.primary}
+            />
+          }
           renderItem={({ item }) => (
             <List.Item
               title={item.name}
