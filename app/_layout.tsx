@@ -95,6 +95,11 @@ export default function RootLayout() {
             notification_id: null,
           }).where(eq(items.id, item.id));
         }
+
+        if (pastAlarms.length > 0) {
+          queryClient.invalidateQueries({ queryKey: ['items'] });
+          queryClient.invalidateQueries({ queryKey: ['logs'] });
+        }
       } catch (err) {
         console.error('Failed to check past alarms:', err);
       }
