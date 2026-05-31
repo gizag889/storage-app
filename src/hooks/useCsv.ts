@@ -9,6 +9,44 @@ import { eq } from 'drizzle-orm';
 import * as Crypto from 'expo-crypto';
 import { Alert } from 'react-native';
 
+function formatCsvDate(isoString: string | null): string {
+  if (!isoString) return '';
+  const date = new Date(isoString);
+  if (isNaN(date.getTime())) return isoString;
+  
+  const yyyy = date.getFullYear();
+  const MM = String(date.getMonth() + 1).padStart(2, '0');
+  const dd = String(date.getDate()).padStart(2, '0');
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  
+  return `${yyyy}-${MM}-${dd}-${hh}:${mm}`;
+}
+
+function parseCsvDate(csvDate: string | null): string | null {
+  if (!csvDate) return null;
+  const parts = csvDate.split('-');
+  if (parts.length >= 4) {
+    const year = parseInt(parts[0], 10);
+    const month = parseInt(parts[1], 10) - 1;
+    const day = parseInt(parts[2], 10);
+    const timeParts = parts[3].split(':');
+    if (timeParts.length >= 2) {
+      const hour = parseInt(timeParts[0], 10);
+      const minute = parseInt(timeParts[1], 10);
+      const date = new Date(year, month, day, hour, minute);
+      if (!isNaN(date.getTime())) {
+        return date.toISOString();
+      }
+    }
+  }
+  const fallbackDate = new Date(csvDate);
+  if (!isNaN(fallbackDate.getTime())) {
+    return fallbackDate.toISOString();
+  }
+  return null;
+}
+
 export function useExportCsv() {
   return useMutation({
     mutationFn: async () => {
@@ -35,8 +73,8 @@ export function useExportCsv() {
         '場所': item.locationName,
         'カテゴリー': item.categoryName,
         'メモ': item.memo,
-        '更新日時': item.updatedAt,
-        'アラーム': item.alarmAt,
+        '更新日時': formatCsvDate(item.updatedAt),
+        'アラーム': formatCsvDate(item.alarmAt),
         'バーコード番号': item.barcode,
       }));
 
@@ -141,8 +179,8 @@ export function useImportCsv() {
             location_id: locationId,
             category_id: categoryId,
             memo: row['メモ'] || null,
-            updated_at: row['更新日時'] || new Date().toISOString(),
-            alarm_at: row['アラーム'] || null,
+            updated_at: parseCsvDate(row['更新日時']) || new Date().toISOString(),
+            alarm_at: parseCsvDate(row['アラーム']),
             barcode: row['バーコード番号'] || null,
             // image_uriは既存の値を保持するため更新しない
           }).where(eq(items.id, itemId));
@@ -155,8 +193,8 @@ export function useImportCsv() {
             location_id: locationId,
             category_id: categoryId,
             memo: row['メモ'] || null,
-            updated_at: row['更新日時'] || new Date().toISOString(),
-            alarm_at: row['アラーム'] || null,
+            updated_at: parseCsvDate(row['更新日時']) || new Date().toISOString(),
+            alarm_at: parseCsvDate(row['アラーム']),
             alarm_message: null,
             notification_id: null,
             barcode: row['バーコード番号'] || null,
