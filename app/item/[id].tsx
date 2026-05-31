@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { View, StyleSheet, ScrollView, Alert, Platform, ActivityIndicator } from 'react-native';
-import { TextInput, Button, Text, Menu, TouchableRipple, IconButton, useTheme } from 'react-native-paper';
+import { TextInput, Button, Text, IconButton, useTheme } from 'react-native-paper';
 import { router, useLocalSearchParams, Stack } from 'expo-router';
 import { QuantityCounter } from '../../src/components/QuantityCounter';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { useLocations } from '../../src/hooks/useLocations';
-import { useCategories } from '../../src/hooks/useCategories';
 import { useItem, useUpdateItem, useDeleteItem } from '../../src/hooks/useItems';
 import { useForm, Controller } from 'react-hook-form';
 import { BarcodeScannerModal } from '../../src/components/BarcodeScannerModal';
+import { LocationSelect } from '../../src/components/LocationSelect';
+import { CategorySelect } from '../../src/components/CategorySelect';
 import { Image } from 'expo-image';
 import { pickImage, takePhoto } from '../../src/utils/image';
 import { formatDate } from '../../src/utils/date';
@@ -20,8 +20,6 @@ export default function EditItemScreen() {
 
   
   // --- Queries ---
-  const { data: locs = [] } = useLocations();
-  const { data: cats = [] } = useCategories();
   const { data: itemData, isPending, isError } = useItem(id || '');
 
   const { control, handleSubmit, watch, setValue } = useForm<FormData>({
@@ -56,8 +54,7 @@ export default function EditItemScreen() {
   const [showPicker, setShowPicker] = useState(false);
   const [pickerMode, setPickerMode] = useState<'date' | 'time'>('date');
   
-  const [locMenuVisible, setLocMenuVisible] = useState(false);
-  const [catMenuVisible, setCatMenuVisible] = useState(false);
+
 
   // Handle item not found error
   useEffect(() => {
@@ -103,11 +100,6 @@ export default function EditItemScreen() {
   };
 
   const alarmAtValue = watch('alarmAt');
-  const locationIdValue = watch('locationId');
-  const categoryIdValue = watch('categoryId');
-
-  const selectedLoc = locs.find(l => l.id === locationIdValue)?.name || '選択してください';
-  const selectedCat = cats.find(c => c.id === categoryIdValue)?.name || '選択してください';
 
   if (isPending) {
     return (
@@ -219,54 +211,24 @@ export default function EditItemScreen() {
         
         <View style={styles.dropdownContainer}>
           <Text variant="titleMedium" style={styles.label}>保管場所</Text>
-          <Menu
-            visible={locMenuVisible}
-            onDismiss={() => setLocMenuVisible(false)}
-            anchor={
-              <TouchableRipple onPress={() => setLocMenuVisible(true)}>
-                <TextInput value={selectedLoc} editable={false} mode="outlined" right={<TextInput.Icon icon="menu-down" />} />
-              </TouchableRipple>
-            }
-          >
-            <Controller
-              control={control}
-              name="locationId"
-              render={({ field: { onChange } }) => (
-                <>
-                  <Menu.Item onPress={() => { onChange(null); setLocMenuVisible(false); }} title="未選択" />
-                  {locs.map(l => (
-                    <Menu.Item key={l.id} onPress={() => { onChange(l.id); setLocMenuVisible(false); }} title={l.name} />
-                  ))}
-                </>
-              )}
-            />
-          </Menu>
+          <Controller
+            control={control}
+            name="locationId"
+            render={({ field: { onChange, value } }) => (
+              <LocationSelect value={value} onChange={onChange} />
+            )}
+          />
         </View>
         
         <View style={styles.dropdownContainer}>
           <Text variant="titleMedium" style={styles.label}>カテゴリー</Text>
-          <Menu
-            visible={catMenuVisible}
-            onDismiss={() => setCatMenuVisible(false)}
-            anchor={
-              <TouchableRipple onPress={() => setCatMenuVisible(true)}>
-                <TextInput value={selectedCat} editable={false} mode="outlined" right={<TextInput.Icon icon="menu-down" />} />
-              </TouchableRipple>
-            }
-          >
-            <Controller
-              control={control}
-              name="categoryId"
-              render={({ field: { onChange } }) => (
-                <>
-                  <Menu.Item onPress={() => { onChange(null); setCatMenuVisible(false); }} title="未選択" />
-                  {cats.map(c => (
-                    <Menu.Item key={c.id} onPress={() => { onChange(c.id); setCatMenuVisible(false); }} title={c.name} />
-                  ))}
-                </>
-              )}
-            />
-          </Menu>
+          <Controller
+            control={control}
+            name="categoryId"
+            render={({ field: { onChange, value } }) => (
+              <CategorySelect value={value} onChange={onChange} />
+            )}
+          />
         </View>
         
         <View style={styles.dropdownContainer}>
@@ -371,6 +333,8 @@ export default function EditItemScreen() {
             setValue('barcode', code);
           }}
         />
+
+
       </ScrollView>
     </>
   );

@@ -16,11 +16,14 @@ export function useSaveCategory(onSuccessCallback?: () => void) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, name }: { id: string | null; name: string }) => {
+      let finalId = id;
       if (id) {
         await db.update(categories).set({ name }).where(eq(categories.id, id));
       } else {
-        await db.insert(categories).values({ id: Crypto.randomUUID(), name });
+        finalId = Crypto.randomUUID();
+        await db.insert(categories).values({ id: finalId, name });
       }
+      return finalId;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['categories'] });

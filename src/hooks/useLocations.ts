@@ -16,11 +16,14 @@ export function useSaveLocation(onSuccessCallback?: () => void) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, name }: { id: string | null; name: string }) => {
+      let finalId = id;
       if (id) {
         await db.update(locations).set({ name }).where(eq(locations.id, id));
       } else {
-        await db.insert(locations).values({ id: Crypto.randomUUID(), name });
+        finalId = Crypto.randomUUID();
+        await db.insert(locations).values({ id: finalId, name });
       }
+      return finalId;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['locations'] });
