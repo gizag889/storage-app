@@ -18,6 +18,7 @@ export default function HomeScreen() {
   const [snackbarVisible, setSnackbarVisible] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState('');
   const [fabOpen, setFabOpen] = useState(false);
+  const [isDetailed, setIsDetailed] = useState(false);
 
   const { data, isPending, isError, isFetching, refetch } = useItems(searchQuery);
   const mutation = useUpdateItemQuantity();
@@ -54,14 +55,24 @@ export default function HomeScreen() {
       <Stack.Screen
         options={{
           headerRight: () => (
-            <IconButton
-              icon="refresh"
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-                refetch();
-              }}
-              disabled={isFetching}
-            />
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <IconButton
+                icon={isDetailed ? 'format-list-bulleted' : 'format-list-text'}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                  setIsDetailed(!isDetailed);
+                }}
+                accessibilityLabel={isDetailed ? "簡易表示に切り替え" : "詳細表示に切り替え"}
+              />
+              <IconButton
+                icon="refresh"
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                  refetch();
+                }}
+                disabled={isFetching}
+              />
+            </View>
           ),
         }}
       />
@@ -127,7 +138,7 @@ export default function HomeScreen() {
                   {item.locationName && (
                     <Chip compact style={{ marginRight: 8, marginBottom: 4 }} icon="map-marker">{item.locationName}</Chip>
                   )}
-                  {item.memo && (
+                  {isDetailed && item.memo && (
                     <Text variant="bodySmall" numberOfLines={1} style={{ color: 'gray', marginRight: 8, marginBottom: 4 }}>
                       {item.memo}
                     </Text>
@@ -137,7 +148,7 @@ export default function HomeScreen() {
                       {formatDate(item.alarmAt)}
                     </Chip>
                   )}
-                  {item.barcode && (
+                  {isDetailed && item.barcode && (
                     <Chip compact style={{ marginRight: 8, marginBottom: 4 }} icon="barcode">
                       {item.barcode}
                     </Chip>
