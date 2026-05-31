@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { TextInput as RNTextInput } from 'react-native';
+import { TextInput as RNTextInput, StyleSheet } from 'react-native';
 import { Menu, TouchableRipple, TextInput, Portal, Dialog, Button, useTheme } from 'react-native-paper';
 import { useCategories, useSaveCategory } from '../hooks/useCategories';
 
@@ -13,12 +13,14 @@ export function CategorySelect({ value, onChange }: CategorySelectProps) {
   const { data: cats = [] } = useCategories();
   const [menuVisible, setMenuVisible] = useState(false);
   const [dialogVisible, setDialogVisible] = useState(false);
-  const [newCatName, setNewCatName] = useState('');
   const textInputRef = useRef<RNTextInput>(null);
+  const newCatNameRef = useRef('');
 
   useEffect(() => {
     if (dialogVisible) {
+      newCatNameRef.current = '';
       const timer = setTimeout(() => {
+        textInputRef.current?.clear();
         textInputRef.current?.focus();
       }, 150);
       return () => clearTimeout(timer);
@@ -28,12 +30,12 @@ export function CategorySelect({ value, onChange }: CategorySelectProps) {
   const saveCatMutation = useSaveCategory();
 
   const handleAddNewCat = async () => {
-    if (!newCatName.trim()) return;
+    const val = newCatNameRef.current.trim();
+    if (!val) return;
     try {
-      const newId = await saveCatMutation.mutateAsync({ id: null, name: newCatName });
+      const newId = await saveCatMutation.mutateAsync({ id: null, name: val });
       onChange(newId);
       setDialogVisible(false);
-      setNewCatName('');
     } catch (e) {
       // Error handling is already covered by the hook (Alert.alert)
     }
@@ -88,13 +90,15 @@ export function CategorySelect({ value, onChange }: CategorySelectProps) {
         <Dialog visible={dialogVisible} onDismiss={() => setDialogVisible(false)}>
           <Dialog.Title>カテゴリーの追加</Dialog.Title>
           <Dialog.Content>
-            <TextInput
+            <RNTextInput
               ref={textInputRef}
-              label="カテゴリーの名前"
-              value={newCatName}
-              onChangeText={setNewCatName}
-              mode="outlined"
-              disabled={saveCatMutation.isPending}
+              placeholder="カテゴリーの名前"
+              defaultValue=""
+              onChangeText={(text) => {
+                newCatNameRef.current = text;
+              }}
+              style={styles.standardInput}
+              editable={!saveCatMutation.isPending}
             />
           </Dialog.Content>
           <Dialog.Actions>
@@ -114,3 +118,15 @@ export function CategorySelect({ value, onChange }: CategorySelectProps) {
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  standardInput: {
+    borderWidth: 1,
+    borderColor: '#79747E', // theme outline color approx
+    borderRadius: 4,
+    padding: 12,
+    fontSize: 16,
+    color: '#000000',
+    backgroundColor: '#fff',
+  }
+});

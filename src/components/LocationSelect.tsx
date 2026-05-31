@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { TextInput as RNTextInput } from 'react-native';
+import { TextInput as RNTextInput, StyleSheet } from 'react-native';
 import { Menu, TouchableRipple, TextInput, Portal, Dialog, Button, useTheme } from 'react-native-paper';
 import { useLocations, useSaveLocation } from '../hooks/useLocations';
 
@@ -13,12 +13,14 @@ export function LocationSelect({ value, onChange }: LocationSelectProps) {
   const { data: locs = [] } = useLocations();
   const [menuVisible, setMenuVisible] = useState(false);
   const [dialogVisible, setDialogVisible] = useState(false);
-  const [newLocName, setNewLocName] = useState('');
   const textInputRef = useRef<RNTextInput>(null);
+  const newLocNameRef = useRef('');
 
   useEffect(() => {
     if (dialogVisible) {
+      newLocNameRef.current = '';
       const timer = setTimeout(() => {
+        textInputRef.current?.clear();
         textInputRef.current?.focus();
       }, 150);
       return () => clearTimeout(timer);
@@ -28,12 +30,12 @@ export function LocationSelect({ value, onChange }: LocationSelectProps) {
   const saveLocMutation = useSaveLocation();
 
   const handleAddNewLoc = async () => {
-    if (!newLocName.trim()) return;
+    const val = newLocNameRef.current.trim();
+    if (!val) return;
     try {
-      const newId = await saveLocMutation.mutateAsync({ id: null, name: newLocName });
+      const newId = await saveLocMutation.mutateAsync({ id: null, name: val });
       onChange(newId);
       setDialogVisible(false);
-      setNewLocName('');
     } catch (e) {
       // Error handling is already covered by the hook (Alert.alert)
     }
@@ -88,13 +90,15 @@ export function LocationSelect({ value, onChange }: LocationSelectProps) {
         <Dialog visible={dialogVisible} onDismiss={() => setDialogVisible(false)}>
           <Dialog.Title>保管場所の追加</Dialog.Title>
           <Dialog.Content>
-            <TextInput
+            <RNTextInput
               ref={textInputRef}
-              label="場所の名前"
-              value={newLocName}
-              onChangeText={setNewLocName}
-              mode="outlined"
-              disabled={saveLocMutation.isPending}
+              placeholder="場所の名前"
+              defaultValue=""
+              onChangeText={(text) => {
+                newLocNameRef.current = text;
+              }}
+              style={styles.standardInput}
+              editable={!saveLocMutation.isPending}
             />
           </Dialog.Content>
           <Dialog.Actions>
@@ -114,3 +118,15 @@ export function LocationSelect({ value, onChange }: LocationSelectProps) {
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  standardInput: {
+    borderWidth: 1,
+    borderColor: '#79747E', // theme outline color approx
+    borderRadius: 4,
+    padding: 12,
+    fontSize: 16,
+    color: '#000000',
+    backgroundColor: '#fff',
+  }
+});
