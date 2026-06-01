@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, FlatList, ActivityIndicator, RefreshControl } from 'react-native';
+import { View, StyleSheet, FlatList, ActivityIndicator, RefreshControl, Alert } from 'react-native';
 import { FAB, List, Searchbar, Chip, Text, useTheme, Snackbar, IconButton } from 'react-native-paper';
 import { QuickScanModal } from '../src/components/QuickScanModal';
 import * as Haptics from 'expo-haptics';
@@ -9,7 +9,7 @@ import { QuantityCounter } from '../src/components/QuantityCounter';
 import { Image } from 'expo-image';
 import { formatDate } from '../src/utils/date';
 import { ItemWithRelations } from '../src/types';
-import { useItems, useUpdateItemQuantity } from '../src/hooks/useItems';
+import { useItems, useUpdateItemQuantity, useDeleteItemGeneral } from '../src/hooks/useItems';
 
 export default function HomeScreen() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -22,10 +22,36 @@ export default function HomeScreen() {
 
   const { data, isPending, isError, isFetching, refetch } = useItems(searchQuery);
   const mutation = useUpdateItemQuantity();
+  const deleteMutation = useDeleteItemGeneral();
 
 
   const handleQuantityChange = (item: ItemWithRelations, newQuantity: number) => {
     mutation.mutate({ item, newQuantity });
+  };
+
+  const handleLongPressDelete = (item: { id: string; name: string }) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    Alert.alert(
+      'アイテムの削除',
+      `「${item.name}」を削除してもよろしいですか？`,
+      [
+        { text: 'キャンセル', style: 'cancel' },
+        { 
+          text: '削除', 
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteMutation.mutateAsync({ id: item.id });
+              setSnackbarMessage(`「${item.name}」を削除しました。`);
+              setSnackbarVisible(true);
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+            } catch (error) {
+              Alert.alert('エラー', 'アイテムの削除に失敗しました。');
+            }
+          }
+        }
+      ]
+    );
   };
 
   const handleQuickScan = (barcode: string, mode: 'add' | 'remove') => {
@@ -167,6 +193,7 @@ export default function HomeScreen() {
                 />
               )}
               onPress={() => router.push(`/item/${item.id}`)}
+              onLongPress={() => handleLongPressDelete(item)}
               style={{ backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#f0f0f0' }}
             />
           )}

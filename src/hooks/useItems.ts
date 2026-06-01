@@ -188,6 +188,27 @@ export function useDeleteItem(id: string, currentNotificationId?: string | null)
   });
 }
 
+// アイテムの削除（汎用）
+export function useDeleteItemGeneral() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, notificationId }: { id: string; notificationId?: string | null }) => {
+      let finalNotificationId = notificationId;
+      if (finalNotificationId === undefined) {
+        const results = await db.select().from(items).where(eq(items.id, id));
+        finalNotificationId = results[0]?.notification_id;
+      }
+      if (finalNotificationId) {
+        await cancelAlarm(finalNotificationId);
+      }
+      await db.delete(items).where(eq(items.id, id));
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['items'] });
+    },
+  });
+}
+
 // アイテム数量の更新（楽観的更新付き）
 export function useUpdateItemQuantity() {
   const queryClient = useQueryClient();
