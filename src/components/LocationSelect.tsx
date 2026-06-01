@@ -45,6 +45,7 @@ export function LocationSelect({ value, onChange }: LocationSelectProps) {
 
   return (
     <>
+      {/* 最初のコード）**は、ドロップダウンメニューの外枠と、それを開くための選択フィールドの見た目を担当 */}
       <Menu
         visible={menuVisible}
         onDismiss={() => setMenuVisible(false)}
@@ -74,6 +75,7 @@ export function LocationSelect({ value, onChange }: LocationSelectProps) {
           title="+ 新規追加"
           titleStyle={{ color: theme.colors.primary }}
         />
+        {/* メニューを開いたときに中に並ぶ、個別の保管場所の選択肢を担当 */}
         {locs.map(l => (
           <Menu.Item
             key={l.id}
