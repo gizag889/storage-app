@@ -10,6 +10,7 @@ import { useFolders, useAddFolder, useDeleteFolder } from '../src/hooks/useFolde
 import { ItemRow } from '../src/components/ItemRow';
 import { FolderRow } from '../src/components/FolderRow';
 import { useQuickScan } from '../src/hooks/useQuickScan';
+import { FolderBreadcrumbs } from '../src/components/FolderBreadcrumbs';
 
 export default function HomeScreen() {
   const { q } = useLocalSearchParams<{ q?: string }>();
@@ -142,6 +143,7 @@ export default function HomeScreen() {
           ),
         }}
       />
+      <FolderBreadcrumbs currentFolderId={null} />
       <View style={styles.header}>
         {isAddFolderVisible || quickScanVisible ? (
           <View style={[styles.searchbar, { height: 56, backgroundColor: '#f0f0f0', borderRadius: 28 }]} />
