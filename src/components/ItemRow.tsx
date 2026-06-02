@@ -6,6 +6,7 @@ import { Image } from 'expo-image';
 import { formatDate } from '../utils/date';
 import { ItemWithRelations } from '../types';
 import { QuantityCounter } from './QuantityCounter';
+import { router } from 'expo-router';
 
 interface ItemRowProps {
   item: ItemWithRelations;
@@ -104,10 +105,24 @@ export function ItemRow({ item, isDetailed, onPress, onDelete, handleQuantityCha
           description={() => (
             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4, flexWrap: 'wrap' }}>
               {item.categoryName && (
-                <Chip compact style={{ marginRight: 8, marginBottom: 4 }} icon="shape">{item.categoryName}</Chip>
+                <Chip 
+                  compact 
+                  style={{ marginRight: 8, marginBottom: 4 }} 
+                  icon="shape"
+                  onPress={() => router.push({ pathname: '/', params: { q: item.categoryName } })}
+                >
+                  {item.categoryName}
+                </Chip>
               )}
               {item.locationName && (
-                <Chip compact style={{ marginRight: 8, marginBottom: 4 }} icon="map-marker">{item.locationName}</Chip>
+                <Chip 
+                  compact 
+                  style={{ marginRight: 8, marginBottom: 4 }} 
+                  icon="map-marker"
+                  onPress={() => router.push({ pathname: '/', params: { q: item.locationName } })}
+                >
+                  {item.locationName}
+                </Chip>
               )}
               {isDetailed && item.memo && (
                 <Text variant="bodySmall" numberOfLines={1} style={{ color: 'gray', marginRight: 8, marginBottom: 4 }}>

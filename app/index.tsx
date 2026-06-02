@@ -3,7 +3,7 @@ import { View, StyleSheet, FlatList, ActivityIndicator, RefreshControl, Alert, T
 import { FAB, Searchbar, Text, useTheme, Snackbar, IconButton, Portal, Dialog, TextInput, Button } from 'react-native-paper';
 import { QuickScanModal } from '../src/components/QuickScanModal';
 import * as Haptics from 'expo-haptics';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ItemWithRelations, Folder } from '../src/types';
 import { useItems, useUpdateItemQuantity, useDeleteItemGeneral } from '../src/hooks/useItems';
 import { useFolders, useAddFolder, useDeleteFolder } from '../src/hooks/useFolders';
@@ -12,7 +12,14 @@ import { FolderRow } from '../src/components/FolderRow';
 import { useQuickScan } from '../src/hooks/useQuickScan';
 
 export default function HomeScreen() {
+  const { q } = useLocalSearchParams<{ q?: string }>();
   const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    if (q) {
+      setSearchQuery(q);
+    }
+  }, [q]);
   const theme = useTheme();
   const [fabOpen, setFabOpen] = useState(false);
   const [isDetailed, setIsDetailed] = useState(false);
