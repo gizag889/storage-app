@@ -7,6 +7,10 @@ import { formatDate } from '../utils/date';
 import { ItemWithRelations } from '../types';
 import { QuantityCounter } from './QuantityCounter';
 import { router } from 'expo-router';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Reanimated, { useSharedValue, useAnimatedStyle, withSpring, runOnJS, withTiming } from 'react-native-reanimated';
+import { useDnD } from '../contexts/DnDContext';
+import { useMoveItemToFolder } from '../hooks/useItems';
 
 interface ItemRowProps {
   item: ItemWithRelations;
@@ -19,6 +23,66 @@ interface ItemRowProps {
 export function ItemRow({ item, isDetailed, onPress, onDelete, handleQuantityChange }: ItemRowProps) {
   const theme = useTheme();
   const slideAnim = useRef(new Animated.Value(0)).current;
+  const { folderLayouts, setActiveFolderId, activeFolderId, scrollY } = useDnD();
+  const moveItemMutation = useMoveItemToFolder();
+
+  const isDragging = useSharedValue(false);
+  const translateX = useSharedValue(0);
+  const translateY = useSharedValue(0);
+  const startY = useSharedValue(0);
+
+  const checkHoverFolder = (y: number) => {
+    let hoveredId: string | null = null;
+    folderLayouts.current.forEach((folder) => {
+      // flatlist の Y座標 + スクロール量で絶対Yを推定するか、
+      // 登録時の absoluteY を使います
+      const top = folder.absoluteY;
+      const bottom = top + folder.layout.height;
+      if (y >= top && y <= bottom) {
+        hoveredId = folder.id;
+      }
+    });
+    setActiveFolderId(hoveredId);
+    return hoveredId;
+  };
+
+  const finalizeDrop = (hoveredId: string | null) => {
+    setActiveFolderId(null);
+    if (hoveredId) {
+      moveItemMutation.mutate({ itemId: item.id, newFolderId: hoveredId });
+    }
+  };
+
+  const panGesture = Gesture.Pan()
+    .activateAfterLongPress(300)
+    .onStart((e) => {
+      isDragging.value = true;
+      startY.value = e.absoluteY;
+    })
+    .onUpdate((e) => {
+      translateX.value = e.translationX;
+      translateY.value = e.translationY;
+      runOnJS(checkHoverFolder)(e.absoluteY);
+    })
+    .onEnd((e) => {
+      isDragging.value = false;
+      translateX.value = withSpring(0);
+      translateY.value = withSpring(0);
+      const hoveredId = runOnJS(checkHoverFolder)(e.absoluteY) as unknown as string | null;
+      runOnJS(finalizeDrop)(hoveredId);
+    });
+
+  const animatedStyle = useAnimatedStyle(() => {
+    return {
+      transform: [
+        { translateX: translateX.value },
+        { translateY: translateY.value },
+      ],
+      zIndex: isDragging.value ? 1000 : 1,
+      elevation: isDragging.value ? 10 : 0,
+      opacity: isDragging.value ? 0.7 : 1,
+    };
+  });
 
   const handleLongPress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
@@ -75,7 +139,7 @@ export function ItemRow({ item, isDetailed, onPress, onDelete, handleQuantityCha
   };
 
   return (
-    <View style={styles.itemRowContainer}>
+    <View style={[styles.itemRowContainer, { zIndex: 1 }]}>
       {/* Background action area */}
       <View style={styles.deleteBackground}>
         <IconButton 
@@ -88,8 +152,10 @@ export function ItemRow({ item, isDetailed, onPress, onDelete, handleQuantityCha
       </View>
       
       {/* Foreground sliding container */}
-      <Animated.View style={{ transform: [{ translateX: slideAnim }], backgroundColor: '#fff' }}>
-        <List.Item
+      <Animated.View style={{ transform: [{ translateX: slideAnim }], backgroundColor: '#fff', zIndex: 2 }}>
+        <GestureDetector gesture={panGesture}>
+          <Reanimated.View style={animatedStyle}>
+            <List.Item
           title={item.name}
           left={() => (
             <View style={styles.listItemImageContainer}>
@@ -153,9 +219,10 @@ export function ItemRow({ item, isDetailed, onPress, onDelete, handleQuantityCha
             />
           )}
           onPress={onPress}
-          onLongPress={handleLongPress}
           style={{ backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#f0f0f0' }}
         />
+          </Reanimated.View>
+        </GestureDetector>
       </Animated.View>
     </View>
   );

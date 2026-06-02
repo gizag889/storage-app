@@ -269,3 +269,22 @@ export function useUpdateItemQuantity() {
     },
   });
 }
+
+// アイテムのフォルダ移動
+export function useMoveItemToFolder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ itemId, newFolderId }: { itemId: string; newFolderId: string | null }) => {
+      await db.update(items)
+        .set({ 
+          folder_id: newFolderId,
+          updated_at: new Date().toISOString() 
+        })
+        .where(eq(items.id, itemId));
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['items'] });
+      queryClient.invalidateQueries({ queryKey: ['folders'] });
+    },
+  });
+}

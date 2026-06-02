@@ -1,3 +1,4 @@
+import 'react-native-gesture-handler';
 import { Stack } from 'expo-router';
 import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
 import { db } from '../src/db/client';
@@ -32,6 +33,8 @@ const theme = {
     secondary: '#2c5282',
   },
 };
+
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 export default function RootLayout() {
   //アプリ起動時にデータベースのテーブル作成・構造変更（マイグレーション）を自動的に実行し、その進捗状況を管理する」**役割
@@ -137,19 +140,21 @@ export default function RootLayout() {
   }
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <PaperProvider theme={theme}>
-        <Stack>
-          <Stack.Screen name="index" options={{ title: '在庫一覧' }} />
-          <Stack.Screen name="item/add" options={{ title: 'アイテム追加', presentation: 'modal' }} />
-          <Stack.Screen name="item/[id]" options={{ title: 'アイテム詳細' }} />
-          <Stack.Screen name="item/select" options={{ title: 'アイテムを選択', presentation: 'modal' }} />
-          <Stack.Screen name="settings/index" options={{ title: '設定' }} />
-          <Stack.Screen name="settings/locations" options={{ title: '場所管理' }} />
-          <Stack.Screen name="settings/categories" options={{ title: 'カテゴリー管理' }} />
-          <Stack.Screen name="log/index" options={{ title: 'ログ履歴' }} />
-        </Stack>
-      </PaperProvider>
-    </QueryClientProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <QueryClientProvider client={queryClient}>
+        <PaperProvider theme={theme}>
+          <Stack>
+            <Stack.Screen name="index" options={{ title: '在庫一覧' }} />
+            <Stack.Screen name="item/add" options={{ title: 'アイテム追加', presentation: 'modal' }} />
+            <Stack.Screen name="item/[id]" options={{ title: 'アイテム詳細' }} />
+            <Stack.Screen name="item/select" options={{ title: 'アイテムを選択', presentation: 'modal' }} />
+            <Stack.Screen name="settings/index" options={{ title: '設定' }} />
+            <Stack.Screen name="settings/locations" options={{ title: '場所管理' }} />
+            <Stack.Screen name="settings/categories" options={{ title: 'カテゴリー管理' }} />
+            <Stack.Screen name="log/index" options={{ title: 'ログ履歴' }} />
+          </Stack>
+        </PaperProvider>
+      </QueryClientProvider>
+    </GestureHandlerRootView>
   );
 }
