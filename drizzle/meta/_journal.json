@@ -50,6 +50,13 @@
       "when": 1780034908342,
       "tag": "0006_sleepy_whistler",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1780364570052,
+      "tag": "0007_slippery_shocker",
+      "breakpoints": true
     }
   ]
 }

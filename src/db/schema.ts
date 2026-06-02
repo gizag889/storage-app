@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 
 export const locations = sqliteTable('locations', {
   id: text('id').primaryKey(),
@@ -10,6 +10,14 @@ export const categories = sqliteTable('categories', {
   name: text('name').notNull(),
 });
 
+export const folders = sqliteTable('folders', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  parent_id: text('parent_id').references((): AnySQLiteColumn => folders.id),
+  created_at: text('created_at').notNull(),
+});
+
+
 export const items = sqliteTable('items', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
@@ -17,6 +25,7 @@ export const items = sqliteTable('items', {
   min_quantity: integer('min_quantity').notNull().default(0),
   location_id: text('location_id').references(() => locations.id),
   category_id: text('category_id').references(() => categories.id),
+  folder_id: text('folder_id').references(() => folders.id),
   memo: text('memo'),
   updated_at: text('updated_at').notNull(),
   alarm_at: text('alarm_at'),

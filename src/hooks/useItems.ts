@@ -1,23 +1,25 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { db } from '../db/client';
-import { items, locations, categories, logs } from '../db/schema';
-import { eq } from 'drizzle-orm';
+import { items, locations, categories, logs, folders } from '../db/schema';
+import { eq, isNull } from 'drizzle-orm';
 import * as Crypto from 'expo-crypto';
 import { scheduleAlarm, cancelAlarm } from '../utils/notification';
 import { ItemFormData, ItemWithRelations } from '../types';
 
 // すべてのアイテムをRelation付きで取得
-export function useItems(searchQuery?: string) {
+export function useItems(searchQuery?: string, folderId: string | null | undefined = undefined) {
   return useQuery({
-    queryKey: ['items'],
+    queryKey: ['items', folderId],
     queryFn: async () => {
-      const query = db.select({
+      const baseQuery = db.select({
         id: items.id,
         name: items.name,
         quantity: items.quantity,
         minQuantity: items.min_quantity,
         locationName: locations.name,
         categoryName: categories.name,
+        folderId: items.folder_id,
+        folderName: folders.name,
         memo: items.memo,
         updatedAt: items.updated_at,
         alarmAt: items.alarm_at,
@@ -25,9 +27,18 @@ export function useItems(searchQuery?: string) {
         imageUri: items.image_uri,
       }).from(items)
         .leftJoin(locations, eq(items.location_id, locations.id))
-        .leftJoin(categories, eq(items.category_id, categories.id));
+        .leftJoin(categories, eq(items.category_id, categories.id))
+        .leftJoin(folders, eq(items.folder_id, folders.id));
 
-      return await query;
+      if (!searchQuery && folderId !== undefined) {
+        if (folderId === null) {
+          return await baseQuery.where(isNull(items.folder_id));
+        } else {
+          return await baseQuery.where(eq(items.folder_id, folderId));
+        }
+      }
+
+      return await baseQuery;
     },
     select: (result) => {
       if (!searchQuery) return result;
@@ -35,6 +46,7 @@ export function useItems(searchQuery?: string) {
         item.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
         (item.locationName && item.locationName.toLowerCase().includes(searchQuery.toLowerCase())) ||
         (item.categoryName && item.categoryName.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (item.folderName && item.folderName.toLowerCase().includes(searchQuery.toLowerCase())) ||
         (item.barcode && item.barcode.includes(searchQuery))
       );
     }
@@ -55,6 +67,8 @@ export function useItemsByBarcode(barcode: string) {
         minQuantity: items.min_quantity,
         locationName: locations.name,
         categoryName: categories.name,
+        folderId: items.folder_id,
+        folderName: folders.name,
         memo: items.memo,
         updatedAt: items.updated_at,
         alarmAt: items.alarm_at,
@@ -63,6 +77,7 @@ export function useItemsByBarcode(barcode: string) {
       }).from(items)
         .leftJoin(locations, eq(items.location_id, locations.id))
         .leftJoin(categories, eq(items.category_id, categories.id))
+        .leftJoin(folders, eq(items.folder_id, folders.id))
         .where(eq(items.barcode, barcode));
 
       return await query;
@@ -101,6 +116,7 @@ export function useAddItem() {
         min_quantity: data.minQuantity,
         location_id: data.locationId,
         category_id: data.categoryId,
+        folder_id: data.folderId,
         memo: data.memo,
         barcode: data.barcode,
         updated_at: new Date().toISOString(),
@@ -141,6 +157,7 @@ export function useUpdateItem(id: string) {
         min_quantity: data.minQuantity,
         location_id: data.locationId,
         category_id: data.categoryId,
+        folder_id: data.folderId,
         memo: data.memo,
         barcode: data.barcode,
         updated_at: new Date().toISOString(),

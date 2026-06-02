@@ -10,6 +10,7 @@ import { useForm, Controller } from 'react-hook-form';
 import { BarcodeScannerModal } from '../../src/components/BarcodeScannerModal';
 import { LocationSelect } from '../../src/components/LocationSelect';
 import { CategorySelect } from '../../src/components/CategorySelect';
+import { FolderSelect } from '../../src/components/FolderSelect';
 
 import { Image } from 'expo-image';
 import { pickImage, takePhoto } from '../../src/utils/image';
@@ -19,7 +20,7 @@ import { ItemFormData as FormData } from '../../src/types';
 export default function AddItemScreen() {
   const theme = useTheme();
 
-  const { barcode } = useLocalSearchParams<{ barcode?: string }>();
+  const { barcode, folderId } = useLocalSearchParams<{ barcode?: string; folderId?: string }>();
 
   const { control, handleSubmit, watch, setValue } = useForm<FormData>({
     defaultValues: {
@@ -29,6 +30,7 @@ export default function AddItemScreen() {
       memo: '',
       locationId: null,
       categoryId: null,
+      folderId: folderId || null,
       alarmAt: null,
       alarmMessage: '',
       barcode: barcode || null,
@@ -175,6 +177,17 @@ export default function AddItemScreen() {
           name="categoryId"
           render={({ field: { onChange, value } }) => (
             <CategorySelect value={value} onChange={onChange} />
+          )}
+        />
+      </View>
+
+      <View style={styles.dropdownContainer}>
+        <Text variant="titleMedium" style={styles.label}>フォルダ</Text>
+        <Controller
+          control={control}
+          name="folderId"
+          render={({ field: { onChange, value } }) => (
+            <FolderSelect value={value} onChange={onChange} />
           )}
         />
       </View>

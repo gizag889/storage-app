@@ -5,6 +5,7 @@ export type ItemFormData = {
   memo: string;
   locationId: string | null;
   categoryId: string | null;
+  folderId: string | null;
   alarmAt: Date | null;
   alarmMessage: string;
   barcode: string | null;
@@ -18,9 +19,18 @@ export type ItemWithRelations = {
   minQuantity: number;
   locationName: string | null;
   categoryName: string | null;
+  folderId: string | null;
+  folderName: string | null;
   memo: string | null;
   updatedAt: string;
   alarmAt: string | null;
   barcode: string | null;
   imageUri: string | null;
+};
+
+export type Folder = {
+  id: string;
+  name: string;
+  parentId: string | null;
+  createdAt: string;
 };

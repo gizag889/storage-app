@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, StyleSheet, FlatList, Alert, ActivityIndicator } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, StyleSheet, FlatList, Alert, ActivityIndicator, TextInput as RNTextInput } from 'react-native';
 import { List, FAB, Dialog, Portal, Button, TextInput, IconButton, useTheme } from 'react-native-paper';
 import { useLocations, useSaveLocation, useDeleteLocation } from '../../src/hooks/useLocations';
 
@@ -7,7 +7,17 @@ export default function LocationsScreen() {
   const theme = useTheme();
   const [visible, setVisible] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
-  const [name, setName] = useState('');
+  const nameRef = useRef('');
+  const locationInputRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (visible) {
+      const timer = setTimeout(() => {
+        locationInputRef.current?.focus();
+      }, 150);
+      return () => clearTimeout(timer);
+    }
+  }, [visible]);
 
   // --- Queries ---
   const { data: locationsData = [], isPending } = useLocations();
@@ -19,23 +29,25 @@ export default function LocationsScreen() {
   const showDialog = (id?: string, currentName?: string) => {
     if (id) {
       setEditId(id);
-      setName(currentName || '');
+      nameRef.current = currentName || '';
     } else {
       setEditId(null);
-      setName('');
+      nameRef.current = '';
     }
     setVisible(true);
   };
 
   const hideDialog = () => {
     setVisible(false);
-    setName('');
+    nameRef.current = '';
+    locationInputRef.current?.clear();
     setEditId(null);
   };
 
   const handleSave = () => {
-    if (!name.trim()) return;
-    saveMutation.mutate({ id: editId, name });
+    const val = nameRef.current.trim();
+    if (!val) return;
+    saveMutation.mutate({ id: editId, name: val });
   };
 
   const handleDelete = (id: string) => {
@@ -92,13 +104,15 @@ export default function LocationsScreen() {
         <Dialog visible={visible} onDismiss={hideDialog}>
           <Dialog.Title>{editId ? '場所を編集' : '場所を追加'}</Dialog.Title>
           <Dialog.Content>
-            <TextInput
-              label="場所の名前"
-              value={name}
-              onChangeText={setName}
-              mode="outlined"
-              autoFocus
-              disabled={saveMutation.isPending}
+            <RNTextInput
+              ref={locationInputRef}
+              placeholder="場所の名前"
+              defaultValue={nameRef.current}
+              onChangeText={(text) => {
+                nameRef.current = text;
+              }}
+              style={styles.standardInput}
+              editable={!saveMutation.isPending}
             />
           </Dialog.Content>
           <Dialog.Actions>
@@ -115,4 +129,14 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   fab: { position: 'absolute', margin: 16, right: 0, bottom: 0 },
+  standardInput: {
+    borderWidth: 1,
+    borderColor: '#79747E',
+    borderRadius: 4,
+    padding: 12,
+    fontSize: 16,
+    color: '#000000',
+    backgroundColor: '#fff',
+    marginTop: 8,
+  }
 });
