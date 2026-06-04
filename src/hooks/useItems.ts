@@ -137,6 +137,7 @@ export function useAddItem() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['items'] });
+      queryClient.invalidateQueries({ queryKey: ['logs'] });
     },
   });
 }
@@ -210,6 +211,8 @@ export function useUpdateItem(id: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['items'] });
       queryClient.invalidateQueries({ queryKey: ['item', id] });
+      queryClient.invalidateQueries({ queryKey: ['logs', 'item', id] });
+      queryClient.invalidateQueries({ queryKey: ['logs'] });
     },
   });
 }
@@ -231,6 +234,7 @@ export function useDeleteItem(id: string, currentNotificationId?: string | null)
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['items'] });
+      queryClient.invalidateQueries({ queryKey: ['logs'] });
     },
   });
 }
@@ -252,6 +256,7 @@ export function useDeleteItemGeneral() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['items'] });
+      queryClient.invalidateQueries({ queryKey: ['logs'] });
     },
   });
 }
@@ -303,8 +308,12 @@ export function useUpdateItemQuantity() {
         queryClient.setQueryData(['items'], context.previousItems);
       }
     },
-    onSettled: () => {
+    onSettled: (data, error, variables) => {
       queryClient.invalidateQueries({ queryKey: ['items'] });
+      queryClient.invalidateQueries({ queryKey: ['logs'] });
+      if (variables?.item?.id) {
+        queryClient.invalidateQueries({ queryKey: ['logs', 'item', variables.item.id] });
+      }
     },
   });
 }
@@ -330,9 +339,13 @@ export function useMoveItemToFolder() {
         created_at: now,
       });
     },
-    onSuccess: () => {
+    onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['items'] });
       queryClient.invalidateQueries({ queryKey: ['folders'] });
+      queryClient.invalidateQueries({ queryKey: ['logs'] });
+      if (variables?.itemId) {
+        queryClient.invalidateQueries({ queryKey: ['logs', 'item', variables.itemId] });
+      }
     },
   });
 }

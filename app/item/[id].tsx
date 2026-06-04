@@ -25,6 +25,24 @@ export default function EditItemScreen() {
   const { data: itemData, isPending, isError } = useItem(id || '');
   const { data: logsData } = useItemLogs(id || '');
 
+  const displayLogs = React.useMemo(() => {
+    if (!logsData) return [];
+    const logsList = [...logsData];
+    const hasCreateLog = logsList.some(log => log.log_type === 'create');
+    if (!hasCreateLog && itemData) {
+      const oldestLogTime = logsList.length > 0 
+        ? logsList[logsList.length - 1].created_at 
+        : itemData.updated_at;
+      logsList.push({
+        id: 'virtual-create',
+        log_type: 'create',
+        message: 'アイテムを登録しました',
+        created_at: oldestLogTime,
+      });
+    }
+    return logsList;
+  }, [logsData, itemData]);
+
   const { control, handleSubmit, watch, setValue } = useForm<FormData>({
     defaultValues: {
       name: '',
@@ -343,9 +361,9 @@ export default function EditItemScreen() {
         </Button>
 
         <View style={styles.historyContainer}>
-          <Text variant="titleMedium" style={styles.historyTitle}>更新履歴</Text>
-          {logsData && logsData.length > 0 ? (
-            logsData.map((log) => (
+          <Text variant="titleMedium" style={styles.historyTitle}>履歴（作成・更新）</Text>
+          {displayLogs && displayLogs.length > 0 ? (
+            displayLogs.map((log) => (
               <View key={log.id} style={styles.logItem}>
                 <Text style={styles.logDate}>{formatDate(log.created_at)}</Text>
                 <Text style={styles.logMessage}>{log.message}</Text>
