@@ -1,13 +1,49 @@
 import React from 'react';
-import { View, StyleSheet, FlatList, ActivityIndicator } from 'react-native';
-import { List, Text, useTheme } from 'react-native-paper';
+import { View, StyleSheet, FlatList, ActivityIndicator, Alert } from 'react-native';
+import { List, Text, useTheme, IconButton } from 'react-native-paper';
 import { formatDate } from '../../src/utils/date';
-import { useLogs } from '../../src/hooks/useLogs';
+import { useLogs, useDeleteLog, useDeleteAllLogs } from '../../src/hooks/useLogs';
+import { Stack } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 
 export default function LogScreen() {
   const theme = useTheme();
 
   const { data, isPending, isError } = useLogs();
+  const deleteLogMutation = useDeleteLog();
+  const deleteAllLogsMutation = useDeleteAllLogs();
+
+  const handleLongPress = (logId: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    Alert.alert(
+      'ログの削除',
+      'このログを削除しますか？',
+      [
+        { text: 'キャンセル', style: 'cancel' },
+        { 
+          text: '削除', 
+          style: 'destructive', 
+          onPress: () => deleteLogMutation.mutate(logId) 
+        }
+      ]
+    );
+  };
+
+  const handleClearAll = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    Alert.alert(
+      '全ログの削除',
+      'すべてのログを削除してもよろしいですか？\n※各アイテムの個別履歴は削除されません。',
+      [
+        { text: 'キャンセル', style: 'cancel' },
+        { 
+          text: 'すべて削除', 
+          style: 'destructive', 
+          onPress: () => deleteAllLogsMutation.mutate() 
+        }
+      ]
+    );
+  };
 
   if (isPending) {
     return (
@@ -25,36 +61,51 @@ export default function LogScreen() {
     );
   }
 
-  if (!data || data.length === 0) {
-    return (
-      <View style={styles.center}>
-        <Text>記録されたログはありません。</Text>
-      </View>
-    );
-  }
-
   return (
-    <View style={styles.container}>
-      <FlatList
-        data={data}
-        keyExtractor={item => item.id}
-        renderItem={({ item }) => (
-          <List.Item
-            title={item.message}
-            titleNumberOfLines={3}
-            description={formatDate(item.created_at)}
-            left={props => (
-              <List.Icon 
-                {...props} 
-                icon={item.log_type === 'low_stock' ? 'alert-circle' : 'bell-ring'} 
-                color={item.log_type === 'low_stock' ? theme.colors.error : theme.colors.primary} 
+    <>
+      <Stack.Screen 
+        options={{
+          headerRight: () => (
+            data && data.length > 0 ? (
+              <IconButton 
+                icon="delete-sweep" 
+                iconColor={theme.colors.error} 
+                onPress={handleClearAll}
+                disabled={deleteAllLogsMutation.isPending}
+              />
+            ) : null
+          )
+        }}
+      />
+      <View style={styles.container}>
+        {!data || data.length === 0 ? (
+          <View style={styles.center}>
+            <Text>記録されたログはありません。</Text>
+          </View>
+        ) : (
+          <FlatList
+            data={data}
+            keyExtractor={item => item.id}
+            renderItem={({ item }) => (
+              <List.Item
+                title={item.message}
+                titleNumberOfLines={3}
+                description={formatDate(item.created_at)}
+                left={props => (
+                  <List.Icon 
+                    {...props} 
+                    icon={item.log_type === 'low_stock' ? 'alert-circle' : 'bell-ring'} 
+                    color={item.log_type === 'low_stock' ? theme.colors.error : theme.colors.primary} 
+                  />
+                )}
+                onLongPress={() => handleLongPress(item.id)}
+                style={styles.listItem}
               />
             )}
-            style={styles.listItem}
           />
         )}
-      />
-    </View>
+      </View>
+    </>
   );
 }
 
