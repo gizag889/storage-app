@@ -20,3 +20,21 @@ export function useLogs() {
     },
   });
 }
+
+export function useItemLogs(itemId: string) {
+  return useQuery({
+    queryKey: ['logs', 'item', itemId],
+    queryFn: async () => {
+      if (!itemId) return [];
+      return await db.select({
+        id: logs.id,
+        log_type: logs.log_type,
+        message: logs.message,
+        created_at: logs.created_at,
+      })
+      .from(logs)
+      .where(eq(logs.item_id, itemId))
+      .orderBy(desc(logs.created_at));
+    },
+  });
+}

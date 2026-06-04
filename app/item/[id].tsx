@@ -5,6 +5,7 @@ import { router, useLocalSearchParams, Stack } from 'expo-router';
 import { QuantityCounter } from '../../src/components/QuantityCounter';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useItem, useUpdateItem, useDeleteItem } from '../../src/hooks/useItems';
+import { useItemLogs } from '../../src/hooks/useLogs';
 import { useForm, Controller } from 'react-hook-form';
 import { BarcodeScannerModal } from '../../src/components/BarcodeScannerModal';
 import { LocationSelect } from '../../src/components/LocationSelect';
@@ -22,6 +23,7 @@ export default function EditItemScreen() {
   
   // --- Queries ---
   const { data: itemData, isPending, isError } = useItem(id || '');
+  const { data: logsData } = useItemLogs(id || '');
 
   const { control, handleSubmit, watch, setValue } = useForm<FormData>({
     defaultValues: {
@@ -340,6 +342,20 @@ export default function EditItemScreen() {
           保存する
         </Button>
 
+        <View style={styles.historyContainer}>
+          <Text variant="titleMedium" style={styles.historyTitle}>更新履歴</Text>
+          {logsData && logsData.length > 0 ? (
+            logsData.map((log) => (
+              <View key={log.id} style={styles.logItem}>
+                <Text style={styles.logDate}>{formatDate(log.created_at)}</Text>
+                <Text style={styles.logMessage}>{log.message}</Text>
+              </View>
+            ))
+          ) : (
+            <Text style={styles.noHistoryText}>履歴がありません</Text>
+          )}
+        </View>
+
         <BarcodeScannerModal
           visible={scannerVisible}
           onDismiss={() => setScannerVisible(false)}
@@ -367,6 +383,12 @@ const styles = StyleSheet.create({
   label: { marginBottom: 8 },
   dropdownContainer: { marginBottom: 16 },
   counterContainer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, paddingVertical: 8 },
-  button: { marginTop: 16, marginBottom: 40, paddingVertical: 8 },
+  button: { marginTop: 16, marginBottom: 24, paddingVertical: 8 },
   updatedAtText: { color: 'gray', fontSize: 13, marginBottom: 16, textAlign: 'right' },
+  historyContainer: { marginTop: 16, marginBottom: 40, padding: 16, backgroundColor: '#f9f9f9', borderRadius: 8 },
+  historyTitle: { marginBottom: 12, fontWeight: 'bold' },
+  logItem: { marginBottom: 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: '#eee' },
+  logDate: { fontSize: 12, color: '#666', marginBottom: 4 },
+  logMessage: { fontSize: 14, color: '#333' },
+  noHistoryText: { fontSize: 14, color: '#999', fontStyle: 'italic' },
 });

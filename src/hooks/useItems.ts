@@ -109,8 +109,9 @@ export function useAddItem() {
         notificationId = await scheduleAlarm(data.alarmAt, data.alarmMessage, data.name);
       }
 
+      const newItemId = Crypto.randomUUID();
       await db.insert(items).values({
-        id: Crypto.randomUUID(),
+        id: newItemId,
         name: data.name,
         quantity: data.quantity,  
         min_quantity: data.minQuantity,
@@ -124,6 +125,14 @@ export function useAddItem() {
         alarm_message: data.alarmMessage.trim() || null,
         notification_id: notificationId,
         image_uri: data.imageUri,
+      });
+
+      await db.insert(logs).values({
+        id: Crypto.randomUUID(),
+        item_id: newItemId,
+        log_type: 'create',
+        message: 'アイテムを登録しました',
+        created_at: new Date().toISOString(),
       });
     },
     onSuccess: () => {
@@ -151,6 +160,7 @@ export function useUpdateItem(id: string) {
         newNotificationId = await scheduleAlarm(data.alarmAt, data.alarmMessage, data.name);
       }
       
+      const now = new Date().toISOString();
       await db.update(items).set({
         name: data.name,
         quantity: data.quantity,
@@ -160,21 +170,41 @@ export function useUpdateItem(id: string) {
         folder_id: data.folderId,
         memo: data.memo,
         barcode: data.barcode,
-        updated_at: new Date().toISOString(),
+        updated_at: now,
         alarm_at: data.alarmAt ? data.alarmAt.toISOString() : null,
         alarm_message: data.alarmMessage.trim() || null,
         notification_id: newNotificationId,
         image_uri: data.imageUri,
       }).where(eq(items.id, id));
 
-      if (currentItem && currentItem.quantity >= currentItem.min_quantity && data.quantity < data.minQuantity) {
-        await db.insert(logs).values({
-          id: Crypto.randomUUID(),
-          item_id: id,
-          log_type: 'low_stock',
-          message: `${data.name} の在庫が最低数（${data.minQuantity}）を下回りました。現在数: ${data.quantity}`,
-          created_at: new Date().toISOString(),
-        });
+      if (currentItem) {
+        if (currentItem.quantity !== data.quantity) {
+          await db.insert(logs).values({
+            id: Crypto.randomUUID(),
+            item_id: id,
+            log_type: 'update',
+            message: `数量が更新されました: ${currentItem.quantity} → ${data.quantity}`,
+            created_at: now,
+          });
+        } else {
+          await db.insert(logs).values({
+            id: Crypto.randomUUID(),
+            item_id: id,
+            log_type: 'update',
+            message: 'アイテム情報が更新されました',
+            created_at: now,
+          });
+        }
+
+        if (currentItem.quantity >= currentItem.min_quantity && data.quantity < data.minQuantity) {
+          await db.insert(logs).values({
+            id: Crypto.randomUUID(),
+            item_id: id,
+            log_type: 'low_stock',
+            message: `${data.name} の在庫が最低数（${data.minQuantity}）を下回りました。現在数: ${data.quantity}`,
+            created_at: now,
+          });
+        }
       }
     },
     onSuccess: () => {
@@ -231,12 +261,21 @@ export function useUpdateItemQuantity() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ item, newQuantity }: { item: ItemWithRelations; newQuantity: number }) => {
+      const now = new Date().toISOString();
       await db.update(items)
         .set({ 
           quantity: newQuantity, 
-          updated_at: new Date().toISOString() 
+          updated_at: now
         })
         .where(eq(items.id, item.id));
+
+      await db.insert(logs).values({
+        id: Crypto.randomUUID(),
+        item_id: item.id,
+        log_type: 'update',
+        message: `数量が更新されました: ${item.quantity} → ${newQuantity}`,
+        created_at: now,
+      });
 
       if (item.quantity >= item.minQuantity && newQuantity < item.minQuantity) {
         await db.insert(logs).values({
@@ -244,7 +283,7 @@ export function useUpdateItemQuantity() {
           item_id: item.id,
           log_type: 'low_stock',
           message: `${item.name} の在庫が最低数（${item.minQuantity}）を下回りました。現在数: ${newQuantity}`,
-          created_at: new Date().toISOString(),
+          created_at: now,
         });
       }
     },
@@ -275,12 +314,21 @@ export function useMoveItemToFolder() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ itemId, newFolderId }: { itemId: string; newFolderId: string | null }) => {
+      const now = new Date().toISOString();
       await db.update(items)
         .set({ 
           folder_id: newFolderId,
-          updated_at: new Date().toISOString() 
+          updated_at: now 
         })
         .where(eq(items.id, itemId));
+        
+      await db.insert(logs).values({
+        id: Crypto.randomUUID(),
+        item_id: itemId,
+        log_type: 'update',
+        message: newFolderId === null ? 'ルートフォルダに移動されました' : '別のフォルダに移動されました',
+        created_at: now,
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['items'] });
