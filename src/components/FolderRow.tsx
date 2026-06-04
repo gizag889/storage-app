@@ -1,6 +1,6 @@
 import React, { useRef, useEffect } from 'react';
 import { View, StyleSheet, Alert, Animated } from 'react-native';
-import { useDnD } from '../contexts/DnDContext';
+
 import { List, Text, useTheme, IconButton } from 'react-native-paper';
 import * as Haptics from 'expo-haptics';
 import { formatDate } from '../utils/date';
@@ -15,15 +15,7 @@ interface FolderRowProps {
 export function FolderRow({ folder, onPress, onDelete }: FolderRowProps) {
   const theme = useTheme();
   const slideAnim = useRef(new Animated.Value(0)).current;
-  const viewRef = useRef<View>(null);
-  const { activeFolderId, registerFolderLayout, unregisterFolderLayout } = useDnD();
-  const isHovered = activeFolderId === folder.id;
 
-  useEffect(() => {
-    return () => {
-      unregisterFolderLayout(folder.id);
-    };
-  }, [folder.id]);
 
   const handleLongPress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
@@ -75,20 +67,11 @@ export function FolderRow({ folder, onPress, onDelete }: FolderRowProps) {
     );
   };
 
-  const measureLayout = () => {
-    if (viewRef.current) {
-      viewRef.current.measure((x, y, width, height, pageX, pageY) => {
-        // registerFolderLayout takes (id, layout, absoluteY)
-        registerFolderLayout(folder.id, { x, y, width, height }, pageY);
-      });
-    }
-  };
+
 
   return (
     <View 
       style={styles.itemRowContainer} 
-      ref={viewRef}
-      onLayout={measureLayout}
     >
       <View style={styles.deleteBackground}>
         <IconButton 
@@ -100,7 +83,7 @@ export function FolderRow({ folder, onPress, onDelete }: FolderRowProps) {
         />
       </View>
       
-      <Animated.View style={{ transform: [{ translateX: slideAnim }], backgroundColor: isHovered ? theme.colors.elevation.level3 : '#fff' }}>
+      <Animated.View style={{ transform: [{ translateX: slideAnim }], backgroundColor: '#fff' }}>
         <List.Item
           title={folder.name}
           left={(props) => <List.Icon {...props} icon="folder" color={theme.colors.primary} />}
@@ -112,7 +95,7 @@ export function FolderRow({ folder, onPress, onDelete }: FolderRowProps) {
           right={(props) => <List.Icon {...props} icon="chevron-right" />}
           onPress={onPress}
           onLongPress={handleLongPress}
-          style={{ backgroundColor: isHovered ? theme.colors.elevation.level3 : '#fff', borderBottomWidth: 1, borderBottomColor: '#f0f0f0' }}
+          style={{ backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#f0f0f0' }}
         />
       </Animated.View>
     </View>

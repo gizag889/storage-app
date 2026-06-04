@@ -11,14 +11,8 @@ import { ItemRow } from '../../src/components/ItemRow';
 import { FolderRow } from '../../src/components/FolderRow';
 import { useQuickScan } from '../../src/hooks/useQuickScan';
 import { FolderBreadcrumbs } from '../../src/components/FolderBreadcrumbs';
-import { DnDProvider, useDnD } from '../../src/contexts/DnDContext';
-
 export default function FolderScreen() {
-  return (
-    <DnDProvider>
-      <FolderScreenContent />
-    </DnDProvider>
-  );
+  return <FolderScreenContent />;
 }
 
 function FolderScreenContent() {
@@ -38,7 +32,7 @@ function FolderScreenContent() {
   const newFolderNameRef = useRef('');
   const folderInputRef = useRef<any>(null);
   
-  const { scrollY } = useDnD();
+
 
   useEffect(() => {
     if (isAddFolderVisible) {
@@ -185,9 +179,7 @@ function FolderScreenContent() {
           data={listData}
           keyExtractor={(item) => `${item.type}-${item.data.id}`}
           contentContainerStyle={{ paddingBottom: 80 }}
-          onScroll={(e) => {
-            scrollY.current = e.nativeEvent.contentOffset.y;
-          }}
+
           scrollEventThrottle={16}
           refreshControl={
             <RefreshControl

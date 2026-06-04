@@ -1,4 +1,4 @@
-import 'react-native-gesture-handler';
+
 import { Stack } from 'expo-router';
 import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
 import { db } from '../src/db/client';
@@ -34,7 +34,7 @@ const theme = {
   },
 };
 
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
+
 
 export default function RootLayout() {
   //アプリ起動時にデータベースのテーブル作成・構造変更（マイグレーション）を自動的に実行し、その進捗状況を管理する」**役割
@@ -140,7 +140,7 @@ export default function RootLayout() {
   }
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <>
       <QueryClientProvider client={queryClient}>
         <PaperProvider theme={theme}>
           <Stack>
@@ -155,6 +155,6 @@ export default function RootLayout() {
           </Stack>
         </PaperProvider>
       </QueryClientProvider>
-    </GestureHandlerRootView>
+    </>
   );
 }
