@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { db } from '../db/client';
 import { items, locations, categories, logs, folders } from '../db/schema';
-import { eq, isNull } from 'drizzle-orm';
+import { eq, isNull, like, or } from 'drizzle-orm';
 import * as Crypto from 'expo-crypto';
 import { scheduleAlarm, cancelAlarm } from '../utils/notification';
 import { ItemFormData, ItemWithRelations } from '../types';
@@ -9,7 +9,7 @@ import { ItemFormData, ItemWithRelations } from '../types';
 // すべてのアイテムをRelation付きで取得
 export function useItems(searchQuery?: string, folderId: string | null | undefined = undefined) {
   return useQuery({
-    queryKey: ['items', folderId],
+    queryKey: ['items', folderId, searchQuery],
     queryFn: async () => {
       const baseQuery = db.select({
         id: items.id,
@@ -30,26 +30,26 @@ export function useItems(searchQuery?: string, folderId: string | null | undefin
         .leftJoin(categories, eq(items.category_id, categories.id))
         .leftJoin(folders, eq(items.folder_id, folders.id));
 
-      if (!searchQuery && folderId !== undefined) {
+      if (searchQuery) {
+        return await baseQuery.where(
+          or(
+            like(items.name, `%${searchQuery}%`),
+            like(locations.name, `%${searchQuery}%`),
+            like(categories.name, `%${searchQuery}%`),
+            like(folders.name, `%${searchQuery}%`),
+            like(items.barcode, `%${searchQuery}%`)
+          )
+        );
+      } else {
         if (folderId === null) {
           return await baseQuery.where(isNull(items.folder_id));
-        } else {
+        } else if (folderId !== undefined) {
           return await baseQuery.where(eq(items.folder_id, folderId));
         }
       }
 
       return await baseQuery;
     },
-    select: (result) => {
-      if (!searchQuery) return result;
-      return result.filter(item => 
-        item.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-        (item.locationName && item.locationName.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        (item.categoryName && item.categoryName.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        (item.folderName && item.folderName.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        (item.barcode && item.barcode.includes(searchQuery))
-      );
-    }
   });
 }
 
