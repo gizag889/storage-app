@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { TextInput as RNTextInput, StyleSheet } from 'react-native';
+import { View, TextInput as RNTextInput, StyleSheet } from 'react-native';
 import { Menu, TouchableRipple, TextInput, Portal, Dialog, Button, useTheme } from 'react-native-paper';
 import { useAllFolders, useAddFolder } from '../hooks/useFolders';
 
@@ -52,12 +52,14 @@ export function FolderSelect({ value, onChange }: FolderSelectProps) {
         onDismiss={() => setMenuVisible(false)}
         anchor={
           <TouchableRipple onPress={() => setMenuVisible(true)}>
-            <TextInput
-              value={selectedFolderName}
-              editable={false}
-              mode="outlined"
-              right={<TextInput.Icon icon="menu-down" />}
-            />
+            <View pointerEvents="none">
+              <TextInput
+                value={selectedFolderName}
+                editable={false}
+                mode="outlined"
+                right={<TextInput.Icon icon="menu-down" />}
+              />
+            </View>
           </TouchableRipple>
         }
       >

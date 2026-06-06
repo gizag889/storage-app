@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { TextInput as RNTextInput, StyleSheet } from 'react-native';
+import { View, TextInput as RNTextInput, StyleSheet } from 'react-native';
 import { Menu, TouchableRipple, TextInput, Portal, Dialog, Button, useTheme } from 'react-native-paper';
 import { useCategories, useSaveCategory } from '../hooks/useCategories';
 
@@ -50,12 +50,14 @@ export function CategorySelect({ value, onChange }: CategorySelectProps) {
         onDismiss={() => setMenuVisible(false)}
         anchor={
           <TouchableRipple onPress={() => setMenuVisible(true)}>
-            <TextInput
-              value={selectedCatName}
-              editable={false}
-              mode="outlined"
-              right={<TextInput.Icon icon="menu-down" />}
-            />
+            <View pointerEvents="none">
+              <TextInput
+                value={selectedCatName}
+                editable={false}
+                mode="outlined"
+                right={<TextInput.Icon icon="menu-down" />}
+              />
+            </View>
           </TouchableRipple>
         }
       >

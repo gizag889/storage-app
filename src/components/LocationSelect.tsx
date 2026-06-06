@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { TextInput as RNTextInput, StyleSheet } from 'react-native';
+import { View, TextInput as RNTextInput, StyleSheet } from 'react-native';
 import { Menu, TouchableRipple, TextInput, Portal, Dialog, Button, useTheme } from 'react-native-paper';
 import { useLocations, useSaveLocation } from '../hooks/useLocations';
 
@@ -51,12 +51,14 @@ export function LocationSelect({ value, onChange }: LocationSelectProps) {
         onDismiss={() => setMenuVisible(false)}
         anchor={
           <TouchableRipple onPress={() => setMenuVisible(true)}>
-            <TextInput
-              value={selectedLocName}
-              editable={false}
-              mode="outlined"
-              right={<TextInput.Icon icon="menu-down" />}
-            />
+            <View pointerEvents="none">
+              <TextInput
+                value={selectedLocName}
+                editable={false}
+                mode="outlined"
+                right={<TextInput.Icon icon="menu-down" />}
+              />
+            </View>
           </TouchableRipple>
         }
       >
