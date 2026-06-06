@@ -4,7 +4,7 @@ import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import Papa from 'papaparse';
 import { db } from '../db/client';
-import { items, locations, categories } from '../db/schema';
+import { items, locations, categories, folders } from '../db/schema';
 import { eq } from 'drizzle-orm';
 import * as Crypto from 'expo-crypto';
 import { Alert } from 'react-native';
@@ -57,6 +57,7 @@ export function useExportCsv() {
         minQuantity: items.min_quantity,
         locationName: locations.name,
         categoryName: categories.name,
+        folderId: items.folder_id,
         memo: items.memo,
         updatedAt: items.updated_at,
         alarmAt: items.alarm_at,
@@ -65,6 +66,22 @@ export function useExportCsv() {
         .leftJoin(locations, eq(items.location_id, locations.id))
         .leftJoin(categories, eq(items.category_id, categories.id));
 
+      const allFolders = await db.select().from(folders);
+      const folderMap = new Map(allFolders.map(f => [f.id, f]));
+
+      const buildFolderPath = (folderId: string | null): string => {
+        if (!folderId) return '';
+        const path: string[] = [];
+        let currentId: string | null = folderId;
+        while (currentId) {
+          const folder = folderMap.get(currentId);
+          if (!folder) break;
+          path.unshift(folder.name);
+          currentId = folder.parent_id;
+        }
+        return path.join('/');
+      };
+
       const formattedItems = itemsData.map(item => ({
         '個別id': item.id,
         '名前': item.name,
@@ -72,6 +89,7 @@ export function useExportCsv() {
         '最低数': item.minQuantity,
         '場所': item.locationName,
         'カテゴリー': item.categoryName,
+        'フォルダ': buildFolderPath(item.folderId),
         'メモ': item.memo,
         '更新日時': formatCsvDate(item.updatedAt),
         'アラーム': formatCsvDate(item.alarmAt),
@@ -132,9 +150,31 @@ export function useImportCsv() {
 
       const existingLocations = await db.select().from(locations);
       const existingCategories = await db.select().from(categories);
+      const existingFolders = await db.select().from(folders);
 
       const locationMap = new Map(existingLocations.map(l => [l.name, l.id]));
       const categoryMap = new Map(existingCategories.map(c => [c.name, c.id]));
+      const currentFolders = [...existingFolders];
+
+      const getOrCreateFolder = async (pathStr: string | undefined): Promise<string | null> => {
+        if (!pathStr || pathStr.trim() === '') return null;
+        const parts = pathStr.split('/').map(p => p.trim()).filter(p => p.length > 0);
+        if (parts.length === 0) return null;
+
+        let currentParentId: string | null = null;
+        for (const part of parts) {
+          let folder = currentFolders.find(f => f.name === part && f.parent_id === currentParentId);
+          if (!folder) {
+            const newId = Crypto.randomUUID();
+            const newFolder: { id: string, name: string, parent_id: string | null, created_at: string } = { id: newId, name: part, parent_id: currentParentId, created_at: new Date().toISOString() };
+            await db.insert(folders).values(newFolder);
+            currentFolders.push(newFolder);
+            folder = newFolder;
+          }
+          currentParentId = folder!.id;
+        }
+        return currentParentId;
+      };
 
       for (const row of importedItems) {
         let locationId = null;
@@ -161,6 +201,7 @@ export function useImportCsv() {
           }
         }
 
+        const folderId = await getOrCreateFolder(row['フォルダ']);
         const itemId = row['個別id'] || Crypto.randomUUID();
         
         const existingItem = await db.select().from(items).where(eq(items.id, itemId));
@@ -178,6 +219,7 @@ export function useImportCsv() {
             min_quantity: minQuantity,
             location_id: locationId,
             category_id: categoryId,
+            folder_id: folderId,
             memo: row['メモ'] || null,
             updated_at: parseCsvDate(row['更新日時']) || new Date().toISOString(),
             alarm_at: parseCsvDate(row['アラーム']),
@@ -192,6 +234,7 @@ export function useImportCsv() {
             min_quantity: minQuantity,
             location_id: locationId,
             category_id: categoryId,
+            folder_id: folderId,
             memo: row['メモ'] || null,
             updated_at: parseCsvDate(row['更新日時']) || new Date().toISOString(),
             alarm_at: parseCsvDate(row['アラーム']),
@@ -207,6 +250,7 @@ export function useImportCsv() {
       queryClient.invalidateQueries({ queryKey: ['items'] });
       queryClient.invalidateQueries({ queryKey: ['locations'] });
       queryClient.invalidateQueries({ queryKey: ['categories'] });
+      queryClient.invalidateQueries({ queryKey: ['folders'] });
       Alert.alert('成功', 'CSVのインポートが完了しました。');
     },
     onError: (error) => {
