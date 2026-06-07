@@ -67,6 +67,7 @@ export function useExportCsv() {
         .leftJoin(categories, eq(items.category_id, categories.id));
 
       const allFolders = await db.select().from(folders);
+      //Mapのコンストラクタを作成
       const folderMap = new Map(allFolders.map(f => [f.id, f]));
 
       const buildFolderPath = (folderId: string | null): string => {
@@ -163,11 +164,15 @@ export function useImportCsv() {
 
         let currentParentId: string | null = null;
         for (const part of parts) {
+          // メモリ上にキャッシュされているフォルダリスト（currentFolders）の中から、**「名前が一致し、かつ親フォルダIDが currentParentId と一致するフォルダ」**が存在するか探します。
           let folder = currentFolders.find(f => f.name === part && f.parent_id === currentParentId);
+          // 該当するフォルダが見つからなかった場合、その階層のフォルダを新規作成
           if (!folder) {
             const newId = Crypto.randomUUID();
             const newFolder: { id: string, name: string, parent_id: string | null, created_at: string } = { id: newId, name: part, parent_id: currentParentId, created_at: new Date().toISOString() };
+            // データベース（folders テーブル）に新しいフォルダデータを登録します。この時、親フォルダのIDとして currentParentId を設定します。
             await db.insert(folders).values(newFolder);
+            // メモリ上のリスト（currentFolders）にも追加します。これにより、同じインポート処理中に別のアイテムで同じフォルダパスが登場した際、データベースへの二重登録を防ぐ（キャッシュから見つけられる）ことができます。
             currentFolders.push(newFolder);
             folder = newFolder;
           }
