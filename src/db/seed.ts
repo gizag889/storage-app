@@ -1,5 +1,5 @@
 import { db } from './client';
-import { locations, categories, items } from './schema';
+import { locations, categories, items, folders } from './schema';
 
 // ネイティブモジュールのエラーを避けるため、ピュアJSの簡易UUIDジェネレーターを使用します
 function generateUUID() {
@@ -39,6 +39,18 @@ export async function seedDatabase() {
   ]);
 
   const now = new Date();
+  const folderId = generateUUID();
+
+  // モックの「フォルダ」データ挿入
+  await db.insert(folders).values([
+    {
+      id: folderId,
+      name: '新しいフォルダ',
+      parent_id: null,
+      created_at: now.toISOString(),
+    }
+  ]);
+
   const fiveMinAgo = new Date(now.getTime() - 5 * 60 * 1000).toISOString();
   const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000).toISOString();
   const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
