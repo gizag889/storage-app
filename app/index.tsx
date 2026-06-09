@@ -11,6 +11,9 @@ import { ItemRow } from '../src/components/ItemRow';
 import { FolderRow } from '../src/components/FolderRow';
 import { useQuickScan } from '../src/hooks/useQuickScan';
 import { FolderBreadcrumbs } from '../src/components/FolderBreadcrumbs';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { TutorialOverlay } from '../src/components/TutorialOverlay';
+
 export default function HomeScreen() {
   return <HomeScreenContent />;
 }
@@ -27,6 +30,30 @@ function HomeScreenContent() {
   const theme = useTheme();
   const [fabOpen, setFabOpen] = useState(false);
   const [isDetailed, setIsDetailed] = useState(false);
+  const [showTutorial, setShowTutorial] = useState(false);
+
+  useEffect(() => {
+    const checkTutorial = async () => {
+      try {
+        const hasSeen = await AsyncStorage.getItem('has_seen_tutorial');
+        if (!hasSeen) {
+          setShowTutorial(true);
+        }
+      } catch (err) {
+        console.error('Failed to read tutorial status:', err);
+      }
+    };
+    checkTutorial();
+  }, []);
+
+  const completeTutorial = async () => {
+    setShowTutorial(false);
+    try {
+      await AsyncStorage.setItem('has_seen_tutorial', 'true');
+    } catch (err) {
+      console.error('Failed to save tutorial status:', err);
+    }
+  };
 
   // Folders logic
   const { data: folders, isPending: isFoldersPending, isFetching: isFoldersFetching, refetch: refetchFolders } = useFolders(null);
@@ -77,6 +104,9 @@ function HomeScreenContent() {
   };
 
   const handleLongPressDelete = async (item: { id: string; name: string }) => {
+    if (showTutorial) {
+      completeTutorial();
+    }
     try {
       await deleteMutation.mutateAsync({ id: item.id });
       setSnackbarMessage(`「${item.name}」を削除しました。`);
@@ -275,6 +305,11 @@ function HomeScreenContent() {
       >
         {snackbarMessage}
       </Snackbar>
+
+      <TutorialOverlay 
+        visible={showTutorial} 
+        onDismiss={completeTutorial} 
+      />
     </View>
   );
 }

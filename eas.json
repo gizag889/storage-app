@@ -17,11 +17,13 @@
         "buildType": "apk"
       }
     },
-    // "production": {
-    //   "buildType": "app-bundle"
-    // }
+    "production": {
+      "android": {
+        "buildType": "app-bundle"
+      }
+    }
   },
-//   "submit": {
-//     "production": {}
-//   }
+  "submit": {
+    "production": {}
+  }
 }
