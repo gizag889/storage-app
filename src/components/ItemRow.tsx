@@ -1,5 +1,5 @@
-import React, { useRef } from 'react';
-import { View, StyleSheet, Alert, Animated } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { View, StyleSheet, Animated } from 'react-native';
 import { List, Chip, Text, useTheme, IconButton } from 'react-native-paper';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
@@ -7,6 +7,7 @@ import { formatDate } from '../utils/date';
 import { ItemWithRelations } from '../types';
 import { QuantityCounter } from './QuantityCounter';
 import { router } from 'expo-router';
+import { DeleteConfirmDialog } from './DeleteConfirmDialog';
 
 interface ItemRowProps {
   item: ItemWithRelations;
@@ -19,7 +20,7 @@ interface ItemRowProps {
 export function ItemRow({ item, isDetailed, onPress, onDelete, handleQuantityChange }: ItemRowProps) {
   const theme = useTheme();
   const slideAnim = useRef(new Animated.Value(0)).current;
-
+  const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
 
   const handleLongPress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
@@ -31,48 +32,35 @@ export function ItemRow({ item, isDetailed, onPress, onDelete, handleQuantityCha
       useNativeDriver: true,
     }).start();
 
-    Alert.alert(
-      'アイテムの削除',
-      `「${item.name}」を削除してもよろしいですか？`,
-      [
-        { 
-          text: 'キャンセル', 
-          style: 'cancel',
-          onPress: () => {
-            // Slide back
-            Animated.timing(slideAnim, {
-              toValue: 0,
-              duration: 200,
-              useNativeDriver: true,
-            }).start();
-          }
-        },
-        { 
-          text: '削除', 
-          style: 'destructive',
-          onPress: async () => {
-            // Slide completely off-screen first for a smooth animation
-            Animated.timing(slideAnim, {
-              toValue: -500,
-              duration: 200,
-              useNativeDriver: true,
-            }).start(async () => {
-              try {
-                await onDelete({ id: item.id, name: item.name });
-              } catch (error) {
-                // If deletion fails, slide back
-                Animated.timing(slideAnim, {
-                  toValue: 0,
-                  duration: 200,
-                  useNativeDriver: true,
-                }).start();
-              }
-            });
-          }
-        }
-      ],
-      { cancelable: false }
-    );
+    setDeleteDialogVisible(true);
+  };
+
+  const handleCancelDelete = () => {
+    setDeleteDialogVisible(false);
+    Animated.timing(slideAnim, {
+      toValue: 0,
+      duration: 200,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handleConfirmDelete = async () => {
+    setDeleteDialogVisible(false);
+    Animated.timing(slideAnim, {
+      toValue: -500,
+      duration: 200,
+      useNativeDriver: true,
+    }).start(async () => {
+      try {
+        await onDelete({ id: item.id, name: item.name });
+      } catch (error) {
+        Animated.timing(slideAnim, {
+          toValue: 0,
+          duration: 200,
+          useNativeDriver: true,
+        }).start();
+      }
+    });
   };
 
   return (
@@ -157,6 +145,14 @@ export function ItemRow({ item, isDetailed, onPress, onDelete, handleQuantityCha
           style={{ backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#f0f0f0' }}
         />
       </Animated.View>
+      <DeleteConfirmDialog
+        visible={deleteDialogVisible}
+        title="アイテムの削除"
+        itemName={item.name}
+        warningMessage="一度消すと元に戻せません。"
+        onConfirm={handleConfirmDelete}
+        onCancel={handleCancelDelete}
+      />
     </View>
   );
 }

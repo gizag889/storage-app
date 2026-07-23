@@ -1,10 +1,11 @@
-import React, { useRef, useEffect } from 'react';
-import { View, StyleSheet, Alert, Animated } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { View, StyleSheet, Animated } from 'react-native';
 
 import { List, Text, useTheme, IconButton } from 'react-native-paper';
 import * as Haptics from 'expo-haptics';
 import { formatDate } from '../utils/date';
 import { Folder } from '../types';
+import { DeleteConfirmDialog } from './DeleteConfirmDialog';
 
 interface FolderRowProps {
   folder: Folder;
@@ -15,7 +16,7 @@ interface FolderRowProps {
 export function FolderRow({ folder, onPress, onDelete }: FolderRowProps) {
   const theme = useTheme();
   const slideAnim = useRef(new Animated.Value(0)).current;
-
+  const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
 
   const handleLongPress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
@@ -26,48 +27,36 @@ export function FolderRow({ folder, onPress, onDelete }: FolderRowProps) {
       useNativeDriver: true,
     }).start();
 
-    Alert.alert(
-      'フォルダの削除',
-      `「${folder.name}」を削除してもよろしいですか？`,
-      [
-        { 
-          text: 'キャンセル', 
-          style: 'cancel',
-          onPress: () => {
-            Animated.timing(slideAnim, {
-              toValue: 0,
-              duration: 200,
-              useNativeDriver: true,
-            }).start();
-          }
-        },
-        { 
-          text: '削除', 
-          style: 'destructive',
-          onPress: async () => {
-            Animated.timing(slideAnim, {
-              toValue: -500,
-              duration: 200,
-              useNativeDriver: true,
-            }).start(async () => {
-              try {
-                await onDelete({ id: folder.id, name: folder.name });
-              } catch (error) {
-                Animated.timing(slideAnim, {
-                  toValue: 0,
-                  duration: 200,
-                  useNativeDriver: true,
-                }).start();
-              }
-            });
-          }
-        }
-      ],
-      { cancelable: false }
-    );
+    setDeleteDialogVisible(true);
   };
 
+  const handleCancelDelete = () => {
+    setDeleteDialogVisible(false);
+    Animated.timing(slideAnim, {
+      toValue: 0,
+      duration: 200,
+      useNativeDriver: true,
+    }).start();
+  };
 
+  const handleConfirmDelete = async () => {
+    setDeleteDialogVisible(false);
+    Animated.timing(slideAnim, {
+      toValue: -500,
+      duration: 200,
+      useNativeDriver: true,
+    }).start(async () => {
+      try {
+        await onDelete({ id: folder.id, name: folder.name });
+      } catch (error) {
+        Animated.timing(slideAnim, {
+          toValue: 0,
+          duration: 200,
+          useNativeDriver: true,
+        }).start();
+      }
+    });
+  };
 
   return (
     <View 
@@ -98,6 +87,14 @@ export function FolderRow({ folder, onPress, onDelete }: FolderRowProps) {
           style={{ backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#f0f0f0' }}
         />
       </Animated.View>
+      <DeleteConfirmDialog
+        visible={deleteDialogVisible}
+        title="フォルダの削除"
+        itemName={folder.name}
+        warningMessage="このフォルダ内すべてのアイテムが削除されます。"
+        onConfirm={handleConfirmDelete}
+        onCancel={handleCancelDelete}
+      />
     </View>
   );
 }
