@@ -184,7 +184,7 @@ function HomeScreenContent() {
           <View style={[styles.searchbar, { height: 56, backgroundColor: '#f0f0f0', borderRadius: 28 }]} />
         ) : (
           <Searchbar
-            placeholder="アイテム名、場所、カテゴリー、バーコードで検索"
+            placeholder="アイテム名、場所、カテゴリー"
             onChangeText={setSearchQuery}
             value={searchQuery}
             style={styles.searchbar}
