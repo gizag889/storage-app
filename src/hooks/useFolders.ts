@@ -40,10 +40,11 @@ export function useFolders(parentId: string | null = null) {
   });
 }
 
-export function useFolder(id: string) {
+export function useFolder(id: string | null) {
   return useQuery({
     queryKey: ['folder', id],
     queryFn: async () => {
+      if (!id) return null;
       const results = await db.select().from(folders).where(eq(folders.id, id));
       if (results.length === 0) throw new Error('Folder not found');
       const row = results[0];
@@ -54,6 +55,7 @@ export function useFolder(id: string) {
         createdAt: row.created_at,
       } as Folder;
     },
+    enabled: !!id,
   });
 }
 
