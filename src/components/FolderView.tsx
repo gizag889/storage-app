@@ -1,16 +1,19 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { View, StyleSheet, FlatList, ActivityIndicator, RefreshControl, Alert, TextInput as RNTextInput, Keyboard } from 'react-native';
-import { FAB, Searchbar, Text, useTheme, Snackbar, IconButton, Portal, Dialog, Button } from 'react-native-paper';
+import React, { useState, useEffect } from 'react';
+import { View, StyleSheet, Alert } from 'react-native';
+import { Snackbar } from 'react-native-paper';
 import { QuickScanModal } from './QuickScanModal';
 import * as Haptics from 'expo-haptics';
-import { router, Stack } from 'expo-router';
 import { ItemWithRelations, Folder } from '../types';
 import { useItems, useUpdateItemQuantity, useDeleteItemGeneral } from '../hooks/useItems';
-import { useFolders, useFolder, useAddFolder, useDeleteFolder } from '../hooks/useFolders';
-import { ItemRow } from './ItemRow';
-import { FolderRow } from './FolderRow';
+import { useFolder } from '../hooks/useFolders';
+import { useFolderOperations } from '../hooks/useFolderOperations';
 import { useQuickScan } from '../hooks/useQuickScan';
 import { FolderBreadcrumbs } from './FolderBreadcrumbs';
+import { ItemSearchBar } from './ItemSearchBar';
+import { FolderHeader } from './FolderHeader';
+import { FolderItemList, ListItem } from './FolderItemList';
+import { AddFolderDialog } from './AddFolderDialog';
+import { FolderFabMenu } from './FolderFabMenu';
 
 export type FolderViewProps = {
   folderId: string | null;
@@ -27,30 +30,30 @@ export function FolderView({ folderId, initialSearchQuery = '', onItemDeleteCall
     }
   }, [initialSearchQuery]);
 
-  const theme = useTheme();
   const [fabOpen, setFabOpen] = useState(false);
   const [isDetailed, setIsDetailed] = useState(false);
 
   const { data: currentFolder } = useFolder(folderId);
 
+  const showToast = (msg: string) => {
+    setSnackbarMessage(msg);
+    setSnackbarVisible(true);
+  };
+
   // Folders logic
-  const { data: folders, isPending: isFoldersPending, isFetching: isFoldersFetching, refetch: refetchFolders } = useFolders(folderId);
-  const addFolderMutation = useAddFolder();
-  const deleteFolderMutation = useDeleteFolder();
-  const [isAddFolderVisible, setIsAddFolderVisible] = useState(false);
-  const newFolderNameRef = useRef('');
-  const folderInputRef = useRef<any>(null);
-  
-  useEffect(() => {
-    if (isAddFolderVisible) {
-      newFolderNameRef.current = '';
-      folderInputRef.current?.clear();
-      const timer = setTimeout(() => {
-        folderInputRef.current?.focus();
-      }, 300);
-      return () => clearTimeout(timer);
-    }
-  }, [isAddFolderVisible]);
+  const {
+    folders,
+    isFoldersPending,
+    isFoldersFetching,
+    refetchFolders,
+    isAddFolderVisible,
+    setIsAddFolderVisible,
+    newFolderNameRef,
+    folderInputRef,
+    handleFolderDelete,
+    handleAddFolder,
+    isAddingFolder,
+  } = useFolderOperations(folderId, showToast);
 
   // Items logic
   const { data: items, isPending: isItemsPending, isError, isFetching: isItemsFetching, refetch: refetchItems } = useItems(searchQuery, searchQuery ? undefined : folderId);
@@ -94,35 +97,6 @@ export function FolderView({ folderId, initialSearchQuery = '', onItemDeleteCall
     }
   };
 
-  const handleFolderDelete = async (folder: { id: string; name: string }) => {
-    try {
-      await deleteFolderMutation.mutateAsync(folder.id);
-      setSnackbarMessage(`「${folder.name}」を削除しました。`);
-      setSnackbarVisible(true);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    } catch (error) {
-      Alert.alert('エラー', 'フォルダの削除に失敗しました。中にアイテムがある可能性があります。');
-      throw error;
-    }
-  };
-
-  const handleAddFolder = async () => {
-    const val = newFolderNameRef.current.trim();
-    if (!val) return;
-    try {
-      await addFolderMutation.mutateAsync({ name: val, parentId: folderId });
-      newFolderNameRef.current = '';
-      folderInputRef.current?.clear();
-      setIsAddFolderVisible(false);
-      setSnackbarMessage(`フォルダを作成しました。`);
-      setSnackbarVisible(true);
-    } catch (error) {
-      Alert.alert('エラー', 'フォルダの作成に失敗しました。');
-    }
-  };
-
-  type ListItem = { type: 'folder'; data: Folder } | { type: 'item'; data: ItemWithRelations };
-  
   const listData: ListItem[] = [
     ...(searchQuery ? [] : (folders || []).map(f => ({ type: 'folder' as const, data: f }))),
     ...(items || []).map(i => ({ type: 'item' as const, data: i }))
@@ -130,142 +104,52 @@ export function FolderView({ folderId, initialSearchQuery = '', onItemDeleteCall
 
   return (
     <View style={styles.container}>
-      <Stack.Screen
-        options={{
-          ...(folderId ? { title: currentFolder ? currentFolder.name : 'フォルダ' } : {}),
-          headerRight: () => (
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <IconButton
-                icon={isDetailed ? 'format-list-bulleted' : 'format-list-text'}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-                  setIsDetailed(!isDetailed);
-                }}
-                accessibilityLabel={isDetailed ? "簡易表示に切り替え" : "詳細表示に切り替え"}
-              />
-              <IconButton
-                icon="refresh"
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-                  refetchAll();
-                }}
-                disabled={isFetching}
-              />
-            </View>
-          ),
-        }}
+      <FolderHeader
+        folderId={folderId}
+        folderName={currentFolder?.name}
+        isDetailed={isDetailed}
+        onToggleDetailed={() => setIsDetailed(!isDetailed)}
+        onRefresh={refetchAll}
+        isFetching={isFetching}
       />
       <FolderBreadcrumbs currentFolderId={folderId} />
-      <View style={styles.header}>
-        {isAddFolderVisible || quickScanVisible ? (
-          <View style={[styles.searchbar, { height: 56, backgroundColor: '#f0f0f0', borderRadius: 28 }]} />
-        ) : (
-          <Searchbar
-            placeholder="アイテム名、場所、カテゴリー、バーコードで検索"
-            onChangeText={setSearchQuery}
-            value={searchQuery}
-            style={styles.searchbar}
-          />
-        )}
-        {isFetching && !isPending && (
-          <ActivityIndicator 
-            size="small" 
-            color={theme.colors.primary} 
-            style={styles.fetchingIndicator} 
-          />
-        )}
-      </View>
+      <ItemSearchBar
+        value={searchQuery}
+        onChangeText={setSearchQuery}
+        hideInput={isAddFolderVisible || quickScanVisible}
+        isFetching={isFetching}
+        isPending={isPending}
+      />
 
-      {isPending ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-        </View>
-      ) : isError ? (
-        <View style={styles.center}>
-          <Text style={{ color: 'red' }}>データの読み込みに失敗しました</Text>
-        </View>
-      ) : (
-        <FlatList
-          data={listData}
-          keyExtractor={(item) => `${item.type}-${item.data.id}`}
-          contentContainerStyle={{ paddingBottom: 80 }}
-          scrollEventThrottle={16}
-          refreshControl={
-            <RefreshControl
-              refreshing={isFetching}
-              onRefresh={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-                refetchAll();
-              }}
-              colors={[theme.colors.primary]}
-              tintColor={theme.colors.primary}
-            />
-          }
-          renderItem={({ item }) => {
-            if (item.type === 'folder') {
-              return (
-                <FolderRow
-                  folder={item.data}
-                  onPress={() => router.push(`/folder/${item.data.id}`)}
-                  onDelete={handleFolderDelete}
-                />
-              );
-            } else {
-              return (
-                <ItemRow
-                  item={item.data}
-                  isDetailed={isDetailed}
-                  onPress={() => router.push(`/item/${item.data.id}`)}
-                  onDelete={handleLongPressDelete}
-                  handleQuantityChange={handleQuantityChange}
-                />
-              );
-            }
-          }}
-        />
-      )}
+      <FolderItemList
+        data={listData}
+        isPending={isPending}
+        isFetching={isFetching}
+        isError={isError}
+        isDetailed={isDetailed}
+        onRefresh={refetchAll}
+        onFolderDelete={handleFolderDelete}
+        onItemDelete={handleLongPressDelete}
+        onQuantityChange={handleQuantityChange}
+      />
 
-      <Portal>
-        <Dialog visible={isAddFolderVisible} onDismiss={() => setIsAddFolderVisible(false)}>
-          <Dialog.Title>新しいフォルダ</Dialog.Title>
-          <Dialog.Content>
-            <RNTextInput
-              ref={folderInputRef}
-              placeholder="フォルダ名"
-              defaultValue=""
-              onChangeText={(text) => {
-                newFolderNameRef.current = text;
-              }}
-              style={styles.standardInput}
-            />
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setIsAddFolderVisible(false)}>キャンセル</Button>
-            <Button onPress={handleAddFolder} disabled={addFolderMutation.isPending} loading={addFolderMutation.isPending}>作成</Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
-
-      <FAB.Group
-        open={fabOpen}
-        visible
-        icon={fabOpen ? 'close' : 'menu'}
-        actions={[
-          { icon: 'history', label: 'ログを確認', onPress: () => router.push('/log') },
-          { icon: 'cog', label: '設定', onPress: () => router.push('/settings') },
-          { icon: 'folder-plus', label: 'フォルダ追加', onPress: () => {
-            Keyboard.dismiss();
-            setIsAddFolderVisible(true);
-          } },
-          { icon: 'plus', label: 'アイテム追加', onPress: () => router.push(folderId ? `/item/add?folderId=${folderId}` : '/item/add') },
-          { icon: 'barcode-scan', label: 'クイックスキャン', onPress: () => setQuickScanVisible(true) },
-        ]}
-        onStateChange={({ open }) => setFabOpen(open)}
-        onPress={() => {
-          if (fabOpen) {
-            // do something if the speed dial is open
-          }
+      <AddFolderDialog
+        visible={isAddFolderVisible}
+        onDismiss={() => setIsAddFolderVisible(false)}
+        onSubmit={handleAddFolder}
+        isSubmitting={isAddingFolder}
+        inputRef={folderInputRef}
+        onChangeFolderName={(text) => {
+          newFolderNameRef.current = text;
         }}
+      />
+
+      <FolderFabMenu
+        open={fabOpen}
+        onStateChange={setFabOpen}
+        onAddFolder={() => setIsAddFolderVisible(true)}
+        onQuickScan={() => setQuickScanVisible(true)}
+        folderId={folderId}
       />
       
       <QuickScanModal
@@ -288,19 +172,5 @@ export function FolderView({ folderId, initialSearchQuery = '', onItemDeleteCall
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8f9fa' },
-  header: { padding: 12, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#eee', position: 'relative' },
-  searchbar: { elevation: 0, backgroundColor: '#f0f0f0' },
-  fetchingIndicator: { position: 'absolute', right: 28, top: 28 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  fab: { position: 'absolute', margin: 16, right: 0, bottom: 0 },
-  standardInput: {
-    borderWidth: 1,
-    borderColor: '#79747E',
-    borderRadius: 4,
-    padding: 12,
-    fontSize: 16,
-    color: '#000000',
-    backgroundColor: '#fff',
-    marginTop: 8,
-  }
 });
