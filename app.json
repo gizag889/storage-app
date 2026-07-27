@@ -2,7 +2,7 @@
   "expo": {
     "name": "my-storage-app",
     "slug": "my-storage-app",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -22,7 +22,8 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.gizag889.mystorageapp"
+      "package": "com.gizag889.mystorageapp",
+      "versionCode": 2
     },
     "web": {
       "favicon": "./assets/favicon.png"
