@@ -3,13 +3,14 @@ import { View, StyleSheet, Alert } from 'react-native';
 import { Snackbar } from 'react-native-paper';
 import { QuickScanModal } from './QuickScanModal';
 import * as Haptics from 'expo-haptics';
-import { ItemWithRelations, Folder } from '../types';
-import { useItems, useUpdateItemQuantity, useDeleteItemGeneral } from '../hooks/useItems';
+import { ItemWithRelations, ItemSortOption } from '../types';
+import { useItems, useUpdateItemQuantity, useDeleteItem } from '../hooks/useItems';
 import { useFolder } from '../hooks/useFolders';
 import { useFolderOperations } from '../hooks/useFolderOperations';
 import { useQuickScan } from '../hooks/useQuickScan';
 import { FolderBreadcrumbs } from './FolderBreadcrumbs';
 import { ItemSearchBar } from './ItemSearchBar';
+import { ItemFilterBar } from './ItemFilterBar';
 import { FolderHeader } from './FolderHeader';
 import { FolderItemList, ListItem } from './FolderItemList';
 import { AddFolderDialog } from './AddFolderDialog';
@@ -32,6 +33,8 @@ export function FolderView({ folderId, initialSearchQuery = '', onItemDeleteCall
 
   const [fabOpen, setFabOpen] = useState(false);
   const [isDetailed, setIsDetailed] = useState(false);
+  const [sortBy, setSortBy] = useState<ItemSortOption>('updated_desc');
+  const [onlyLowStock, setOnlyLowStock] = useState(false);
 
   const { data: currentFolder } = useFolder(folderId);
 
@@ -56,9 +59,14 @@ export function FolderView({ folderId, initialSearchQuery = '', onItemDeleteCall
   } = useFolderOperations(folderId, showToast);
 
   // Items logic
-  const { data: items, isPending: isItemsPending, isError, isFetching: isItemsFetching, refetch: refetchItems } = useItems(searchQuery, searchQuery ? undefined : folderId);
+  const isGlobalFilter = Boolean(searchQuery || onlyLowStock);
+  const { data: items, isPending: isItemsPending, isError, isFetching: isItemsFetching, refetch: refetchItems } = useItems(
+    searchQuery,
+    isGlobalFilter ? undefined : folderId,
+    { sortBy, onlyLowStock }
+  );
   const mutation = useUpdateItemQuantity();
-  const deleteMutation = useDeleteItemGeneral();
+  const deleteMutation = useDeleteItem();
 
   const isPending = isFoldersPending || isItemsPending;
   const isFetching = isFoldersFetching || isItemsFetching;
@@ -76,7 +84,7 @@ export function FolderView({ folderId, initialSearchQuery = '', onItemDeleteCall
     snackbarMessage,
     setSnackbarMessage,
     handleQuickScan,
-  } = useQuickScan(items);
+  } = useQuickScan(folderId);
 
   const handleQuantityChange = (item: ItemWithRelations, newQuantity: number) => {
     mutation.mutate({ item, newQuantity });
@@ -98,9 +106,15 @@ export function FolderView({ folderId, initialSearchQuery = '', onItemDeleteCall
   };
 
   const listData: ListItem[] = [
-    ...(searchQuery ? [] : (folders || []).map(f => ({ type: 'folder' as const, data: f }))),
+    ...(isGlobalFilter ? [] : (folders || []).map(f => ({ type: 'folder' as const, data: f }))),
     ...(items || []).map(i => ({ type: 'item' as const, data: i }))
   ];
+
+  const emptyMessage = searchQuery
+    ? '一致するアイテムが見つかりません'
+    : onlyLowStock
+      ? '在庫不足のアイテムはありません'
+      : undefined;
 
   return (
     <View style={styles.container}>
@@ -120,6 +134,12 @@ export function FolderView({ folderId, initialSearchQuery = '', onItemDeleteCall
         isFetching={isFetching}
         isPending={isPending}
       />
+      <ItemFilterBar
+        sortBy={sortBy}
+        onChangeSortBy={setSortBy}
+        onlyLowStock={onlyLowStock}
+        onToggleLowStock={() => setOnlyLowStock((prev) => !prev)}
+      />
 
       <FolderItemList
         data={listData}
@@ -131,6 +151,7 @@ export function FolderView({ folderId, initialSearchQuery = '', onItemDeleteCall
         onFolderDelete={handleFolderDelete}
         onItemDelete={handleLongPressDelete}
         onQuantityChange={handleQuantityChange}
+        emptyMessage={emptyMessage}
       />
 
       <AddFolderDialog

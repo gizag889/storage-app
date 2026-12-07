@@ -19,6 +19,7 @@ export type FolderItemListProps = {
   onFolderDelete: (folder: { id: string; name: string }) => Promise<void>;
   onItemDelete: (item: { id: string; name: string }) => Promise<void>;
   onQuantityChange: (item: ItemWithRelations, newQuantity: number) => void;
+  emptyMessage?: string;
 };
 
 export function FolderItemList({
@@ -31,6 +32,7 @@ export function FolderItemList({
   onFolderDelete,
   onItemDelete,
   onQuantityChange,
+  emptyMessage,
 }: FolderItemListProps) {
   const theme = useTheme();
 
@@ -59,7 +61,16 @@ export function FolderItemList({
     <FlatList
       data={data}
       keyExtractor={(item) => `${item.type}-${item.data.id}`}
-      contentContainerStyle={{ paddingBottom: 80 }}
+      contentContainerStyle={
+        data.length === 0 && emptyMessage ? styles.emptyContainer : { paddingBottom: 80 }
+      }
+      ListEmptyComponent={
+        emptyMessage ? (
+          <View style={styles.emptyBox}>
+            <Text style={styles.emptyText}>{emptyMessage}</Text>
+          </View>
+        ) : null
+      }
       scrollEventThrottle={16}
       refreshControl={
         <RefreshControl
@@ -96,4 +107,7 @@ export function FolderItemList({
 
 const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  emptyContainer: { flexGrow: 1, paddingBottom: 80 },
+  emptyBox: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
+  emptyText: { color: '#666', fontSize: 15, textAlign: 'center' },
 });

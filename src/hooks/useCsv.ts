@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import * as FileSystem from 'expo-file-system/legacy';
+import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import Papa from 'papaparse';
@@ -8,6 +8,7 @@ import { items, locations, categories, folders } from '../db/schema';
 import { eq } from 'drizzle-orm';
 import * as Crypto from 'expo-crypto';
 import { Alert } from 'react-native';
+import { cancelAlarm, scheduleAlarm } from '../utils/notification';
 
 function formatCsvDate(isoString: string | null): string {
   if (!isoString) return '';
@@ -61,6 +62,7 @@ export function useExportCsv() {
         memo: items.memo,
         updatedAt: items.updated_at,
         alarmAt: items.alarm_at,
+        alarmMessage: items.alarm_message,
         barcode: items.barcode,
       }).from(items)
         .leftJoin(locations, eq(items.location_id, locations.id))
@@ -94,18 +96,18 @@ export function useExportCsv() {
         'メモ': item.memo,
         '更新日時': formatCsvDate(item.updatedAt),
         'アラーム': formatCsvDate(item.alarmAt),
+        'アラームメッセージ': item.alarmMessage ?? '',
         'バーコード番号': item.barcode,
       }));
 
       const csvString = Papa.unparse(formattedItems);
 
-      const fileUri = `${FileSystem.documentDirectory}items_export.csv`;
-      await FileSystem.writeAsStringAsync(fileUri, csvString, {
-        encoding: FileSystem.EncodingType.UTF8,
-      });
+      const csvFile = new File(Paths.cache, 'items_export.csv');
+      csvFile.create({ overwrite: true });
+      csvFile.write(csvString);
 
       if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(fileUri, {
+        await Sharing.shareAsync(csvFile.uri, {
           mimeType: 'text/csv',
           dialogTitle: 'CSVデータを共有',
           UTI: 'public.comma-separated-values-text',
@@ -120,10 +122,23 @@ export function useExportCsv() {
   });
 }
 
+type AlarmSyncEntry = {
+  itemId: string;
+  name: string;
+  alarmAt: string | null;
+  alarmMessage: string;
+  oldNotificationId: string | null;
+};
+
+type ImportCsvResult = {
+  canceled: boolean;
+  failedAlarmCount: number;
+};
+
 export function useImportCsv() {
   const queryClient = useQueryClient();
 
-  return useMutation({
+  return useMutation<ImportCsvResult, Error>({
     mutationFn: async () => {
       const result = await DocumentPicker.getDocumentAsync({
         type: ['text/csv', 'application/csv', 'text/comma-separated-values', '*/*'],
@@ -131,13 +146,12 @@ export function useImportCsv() {
       });
 
       if (result.canceled || !result.assets || result.assets.length === 0) {
-        return;
+        return { canceled: true, failedAlarmCount: 0 };
       }
 
       const fileUri = result.assets[0].uri;
-      const csvString = await FileSystem.readAsStringAsync(fileUri, {
-        encoding: FileSystem.EncodingType.UTF8,
-      });
+      const importedFile = new File(fileUri);
+      const csvString = await importedFile.text();
 
       const parsed = Papa.parse<any>(csvString, { header: true, skipEmptyLines: true });
       if (parsed.errors.length > 0) {
@@ -149,114 +163,189 @@ export function useImportCsv() {
         throw new Error('CSVファイルにデータがありません。');
       }
 
-      const existingLocations = await db.select().from(locations);
-      const existingCategories = await db.select().from(categories);
-      const existingFolders = await db.select().from(folders);
+      const alarmSyncMap = db.transaction((tx) => {
+        const existingLocations = tx.select().from(locations).all();
+        const existingCategories = tx.select().from(categories).all();
+        const existingFolders = tx.select().from(folders).all();
 
-      const locationMap = new Map(existingLocations.map(l => [l.name, l.id]));
-      const categoryMap = new Map(existingCategories.map(c => [c.name, c.id]));
-      const currentFolders = [...existingFolders];
+        const locationMap = new Map(existingLocations.map(l => [l.name, l.id]));
+        const categoryMap = new Map(existingCategories.map(c => [c.name, c.id]));
+        const currentFolders = [...existingFolders];
+        const syncMap = new Map<string, AlarmSyncEntry>();
 
-      const getOrCreateFolder = async (pathStr: string | undefined): Promise<string | null> => {
-        if (!pathStr || pathStr.trim() === '') return null;
-        const parts = pathStr.split('/').map(p => p.trim()).filter(p => p.length > 0);
-        if (parts.length === 0) return null;
+        const getOrCreateFolder = (pathStr: string | undefined): string | null => {
+          if (!pathStr || pathStr.trim() === '') return null;
+          const parts = pathStr.split('/').map(p => p.trim()).filter(p => p.length > 0);
+          if (parts.length === 0) return null;
 
-        let currentParentId: string | null = null;
-        for (const part of parts) {
-          // メモリ上にキャッシュされているフォルダリスト（currentFolders）の中から、**「名前が一致し、かつ親フォルダIDが currentParentId と一致するフォルダ」**が存在するか探します。
-          let folder = currentFolders.find(f => f.name === part && f.parent_id === currentParentId);
-          // 該当するフォルダが見つからなかった場合、その階層のフォルダを新規作成
-          if (!folder) {
-            const newId = Crypto.randomUUID();
-            const newFolder: { id: string, name: string, parent_id: string | null, created_at: string } = { id: newId, name: part, parent_id: currentParentId, created_at: new Date().toISOString() };
-            // データベース（folders テーブル）に新しいフォルダデータを登録します。この時、親フォルダのIDとして currentParentId を設定します。
-            await db.insert(folders).values(newFolder);
-            // メモリ上のリスト（currentFolders）にも追加します。これにより、同じインポート処理中に別のアイテムで同じフォルダパスが登場した際、データベースへの二重登録を防ぐ（キャッシュから見つけられる）ことができます。
-            currentFolders.push(newFolder);
-            folder = newFolder;
+          let currentParentId: string | null = null;
+          for (const part of parts) {
+            let folder = currentFolders.find(f => f.name === part && f.parent_id === currentParentId);
+            if (!folder) {
+              const newId = Crypto.randomUUID();
+              const newFolder: { id: string; name: string; parent_id: string | null; created_at: string } = {
+                id: newId,
+                name: part,
+                parent_id: currentParentId,
+                created_at: new Date().toISOString(),
+              };
+              tx.insert(folders).values(newFolder).run();
+              currentFolders.push(newFolder);
+              folder = newFolder;
+            }
+            currentParentId = folder.id;
           }
-          currentParentId = folder!.id;
-        }
-        return currentParentId;
-      };
+          return currentParentId;
+        };
 
-      for (const row of importedItems) {
-        let locationId = null;
-        if (row['場所']) {
-          if (locationMap.has(row['場所'])) {
-            locationId = locationMap.get(row['場所']);
+        for (const row of importedItems) {
+          let locationId: string | null = null;
+          if (row['場所']) {
+            const existingLocationId = locationMap.get(row['場所']);
+            if (existingLocationId) {
+              locationId = existingLocationId;
+            } else {
+              const newId = Crypto.randomUUID();
+              tx.insert(locations).values({ id: newId, name: row['場所'] }).run();
+              locationMap.set(row['場所'], newId);
+              locationId = newId;
+            }
+          }
+
+          let categoryId: string | null = null;
+          if (row['カテゴリー']) {
+            const existingCategoryId = categoryMap.get(row['カテゴリー']);
+            if (existingCategoryId) {
+              categoryId = existingCategoryId;
+            } else {
+              const newId = Crypto.randomUUID();
+              tx.insert(categories).values({ id: newId, name: row['カテゴリー'] }).run();
+              categoryMap.set(row['カテゴリー'], newId);
+              categoryId = newId;
+            }
+          }
+
+          const folderId = getOrCreateFolder(row['フォルダ']);
+          const itemId = row['個別id'] || Crypto.randomUUID();
+          const existingItem = tx.select().from(items).where(eq(items.id, itemId)).get();
+
+          const parsedQuantity = parseInt(row['数量'], 10);
+          const quantity = isNaN(parsedQuantity) ? 0 : parsedQuantity;
+
+          const parsedMinQuantity = parseInt(row['最低数'], 10);
+          const minQuantity = isNaN(parsedMinQuantity) ? 0 : parsedMinQuantity;
+
+          const itemName = row['名前'] || '名称未設定';
+          const alarmAt = parseCsvDate(row['アラーム']);
+          const hasAlarmMessageColumn = Object.prototype.hasOwnProperty.call(row, 'アラームメッセージ');
+          const rawAlarmMessage =
+            hasAlarmMessageColumn && typeof row['アラームメッセージ'] === 'string'
+              ? row['アラームメッセージ'].trim()
+              : '';
+
+          let alarmMessage: string | null = null;
+          if (alarmAt) {
+            if (hasAlarmMessageColumn) {
+              alarmMessage = rawAlarmMessage || null;
+            } else if (existingItem) {
+              alarmMessage = existingItem.alarm_message;
+            }
+          }
+
+          if (existingItem) {
+            tx.update(items).set({
+              name: itemName,
+              quantity: quantity,
+              min_quantity: minQuantity,
+              location_id: locationId,
+              category_id: categoryId,
+              folder_id: folderId,
+              memo: row['メモ'] || null,
+              updated_at: parseCsvDate(row['更新日時']) || new Date().toISOString(),
+              alarm_at: alarmAt,
+              alarm_message: alarmMessage,
+              notification_id: null,
+              barcode: row['バーコード番号'] || null,
+              // image_uriは既存の値を保持するため更新しない
+            }).where(eq(items.id, itemId)).run();
           } else {
-            const newId = Crypto.randomUUID();
-            await db.insert(locations).values({ id: newId, name: row['場所'] });
-            locationMap.set(row['場所'], newId);
-            locationId = newId;
+            tx.insert(items).values({
+              id: itemId,
+              name: itemName,
+              quantity: quantity,
+              min_quantity: minQuantity,
+              location_id: locationId,
+              category_id: categoryId,
+              folder_id: folderId,
+              memo: row['メモ'] || null,
+              updated_at: parseCsvDate(row['更新日時']) || new Date().toISOString(),
+              alarm_at: alarmAt,
+              alarm_message: alarmMessage,
+              notification_id: null,
+              barcode: row['バーコード番号'] || null,
+              image_uri: null,
+            }).run();
           }
-        }
 
-        let categoryId = null;
-        if (row['カテゴリー']) {
-          if (categoryMap.has(row['カテゴリー'])) {
-            categoryId = categoryMap.get(row['カテゴリー']);
-          } else {
-            const newId = Crypto.randomUUID();
-            await db.insert(categories).values({ id: newId, name: row['カテゴリー'] });
-            categoryMap.set(row['カテゴリー'], newId);
-            categoryId = newId;
-          }
-        }
+          const prevSync = syncMap.get(itemId);
+          const oldNotificationId = prevSync
+            ? prevSync.oldNotificationId
+            : (existingItem?.notification_id ?? null);
 
-        const folderId = await getOrCreateFolder(row['フォルダ']);
-        const itemId = row['個別id'] || Crypto.randomUUID();
-        
-        const existingItem = await db.select().from(items).where(eq(items.id, itemId));
-        
-        const parsedQuantity = parseInt(row['数量'], 10);
-        const quantity = isNaN(parsedQuantity) ? 0 : parsedQuantity;
-        
-        const parsedMinQuantity = parseInt(row['最低数'], 10);
-        const minQuantity = isNaN(parsedMinQuantity) ? 0 : parsedMinQuantity;
-
-        if (existingItem.length > 0) {
-          await db.update(items).set({
-            name: row['名前'] || '名称未設定',
-            quantity: quantity,
-            min_quantity: minQuantity,
-            location_id: locationId,
-            category_id: categoryId,
-            folder_id: folderId,
-            memo: row['メモ'] || null,
-            updated_at: parseCsvDate(row['更新日時']) || new Date().toISOString(),
-            alarm_at: parseCsvDate(row['アラーム']),
-            barcode: row['バーコード番号'] || null,
-            // image_uriは既存の値を保持するため更新しない
-          }).where(eq(items.id, itemId));
-        } else {
-          await db.insert(items).values({
-            id: itemId,
-            name: row['名前'] || '名称未設定',
-            quantity: quantity,
-            min_quantity: minQuantity,
-            location_id: locationId,
-            category_id: categoryId,
-            folder_id: folderId,
-            memo: row['メモ'] || null,
-            updated_at: parseCsvDate(row['更新日時']) || new Date().toISOString(),
-            alarm_at: parseCsvDate(row['アラーム']),
-            alarm_message: null,
-            notification_id: null,
-            barcode: row['バーコード番号'] || null,
-            image_uri: null,
+          syncMap.set(itemId, {
+            itemId,
+            name: itemName,
+            alarmAt,
+            alarmMessage: alarmMessage || '',
+            oldNotificationId,
           });
         }
+
+        return syncMap;
+      });
+
+      let failedAlarmCount = 0;
+      for (const entry of alarmSyncMap.values()) {
+        if (entry.oldNotificationId) {
+          await cancelAlarm(entry.oldNotificationId);
+        }
+        if (entry.alarmAt && new Date(entry.alarmAt).getTime() > Date.now()) {
+          try {
+            const notificationId = await scheduleAlarm(
+              new Date(entry.alarmAt),
+              entry.alarmMessage,
+              entry.name
+            );
+            db.update(items)
+              .set({ notification_id: notificationId })
+              .where(eq(items.id, entry.itemId))
+              .run();
+          } catch (e) {
+            console.error('Failed to schedule alarm during CSV import:', e);
+            failedAlarmCount++;
+          }
+        }
       }
+
+      return { canceled: false, failedAlarmCount };
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
+      if (result.canceled) return;
       queryClient.invalidateQueries({ queryKey: ['items'] });
+      queryClient.invalidateQueries({ queryKey: ['item'] });
       queryClient.invalidateQueries({ queryKey: ['locations'] });
       queryClient.invalidateQueries({ queryKey: ['categories'] });
       queryClient.invalidateQueries({ queryKey: ['folders'] });
-      Alert.alert('成功', 'CSVのインポートが完了しました。');
+      queryClient.invalidateQueries({ queryKey: ['folder'] });
+      queryClient.invalidateQueries({ queryKey: ['logs'] });
+      if (result.failedAlarmCount > 0) {
+        Alert.alert(
+          '完了',
+          `CSVのインポートが完了しました。\n（※${result.failedAlarmCount}件のアラーム通知の再登録に失敗しました）`
+        );
+      } else {
+        Alert.alert('成功', 'CSVのインポートが完了しました。');
+      }
     },
     onError: (error) => {
       Alert.alert('エラー', 'CSVのインポートに失敗しました。\n' + error.message);

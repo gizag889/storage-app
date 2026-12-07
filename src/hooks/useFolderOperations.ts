@@ -38,7 +38,7 @@ export function useFolderOperations(
       showToast?.(`「${folder.name}」を削除しました。`);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     } catch (error) {
-      Alert.alert('エラー', 'フォルダの削除に失敗しました。中にアイテムがある可能性があります。');
+      Alert.alert('エラー', 'フォルダの削除に失敗しました。');
       throw error;
     }
   };

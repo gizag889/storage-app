@@ -1,15 +1,35 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { db } from '../db/client';
 import { items, locations, categories, logs, folders } from '../db/schema';
-import { eq, isNull, like, or } from 'drizzle-orm';
+import { eq, isNull, like, or, asc, desc, lt, and, SQL } from 'drizzle-orm';
 import * as Crypto from 'expo-crypto';
 import { scheduleAlarm, cancelAlarm } from '../utils/notification';
-import { ItemFormData, ItemWithRelations } from '../types';
+import { deleteImageFile } from '../utils/image';
+import { ItemFormData, ItemSortOption, ItemWithRelations } from '../types';
+
+export function deleteImageIfUnused(imageUri: string | null | undefined) {
+  if (!imageUri) return;
+  const stillUsed = db
+    .select({ id: items.id })
+    .from(items)
+    .where(eq(items.image_uri, imageUri))
+    .get();
+  if (!stillUsed) {
+    deleteImageFile(imageUri);
+  }
+}
 
 // すべてのアイテムをRelation付きで取得
-export function useItems(searchQuery?: string, folderId: string | null | undefined = undefined) {
+export function useItems(
+  searchQuery?: string,
+  folderId: string | null | undefined = undefined,
+  options?: { sortBy?: ItemSortOption; onlyLowStock?: boolean }
+) {
+  const sortBy = options?.sortBy ?? 'updated_desc';
+  const onlyLowStock = options?.onlyLowStock ?? false;
+
   return useQuery({
-    queryKey: ['items', folderId, searchQuery],
+    queryKey: ['items', folderId, searchQuery, sortBy, onlyLowStock],
     queryFn: async () => {
       const baseQuery = db.select({
         id: items.id,
@@ -30,58 +50,88 @@ export function useItems(searchQuery?: string, folderId: string | null | undefin
         .leftJoin(categories, eq(items.category_id, categories.id))
         .leftJoin(folders, eq(items.folder_id, folders.id));
 
+      const conditions: SQL[] = [];
+
       if (searchQuery) {
-        return await baseQuery.where(
-          or(
-            like(items.name, `%${searchQuery}%`),
-            like(locations.name, `%${searchQuery}%`),
-            like(categories.name, `%${searchQuery}%`),
-            like(folders.name, `%${searchQuery}%`),
-            like(items.barcode, `%${searchQuery}%`)
-          )
+        const searchCondition = or(
+          like(items.name, `%${searchQuery}%`),
+          like(locations.name, `%${searchQuery}%`),
+          like(categories.name, `%${searchQuery}%`),
+          like(folders.name, `%${searchQuery}%`),
+          like(items.barcode, `%${searchQuery}%`)
         );
+        if (searchCondition) {
+          conditions.push(searchCondition);
+        }
       } else {
         if (folderId === null) {
-          return await baseQuery.where(isNull(items.folder_id));
+          conditions.push(isNull(items.folder_id));
         } else if (folderId !== undefined) {
-          return await baseQuery.where(eq(items.folder_id, folderId));
+          conditions.push(eq(items.folder_id, folderId));
         }
       }
 
-      return await baseQuery;
+      if (onlyLowStock) {
+        conditions.push(lt(items.quantity, items.min_quantity));
+      }
+
+      const filteredQuery = conditions.length > 0
+        ? baseQuery.where(and(...conditions))
+        : baseQuery;
+
+      if (sortBy === 'name_asc') {
+        return await filteredQuery.orderBy(asc(items.name));
+      } else if (sortBy === 'quantity_asc') {
+        return await filteredQuery.orderBy(asc(items.quantity), asc(items.name));
+      }
+
+      return await filteredQuery.orderBy(desc(items.updated_at));
     },
   });
+}
+
+// 既存バーコードから最新の登録アイテムを1件取得（自動補完用）
+export async function fetchLatestItemByBarcode(barcode: string) {
+  if (!barcode) return null;
+  const results = await db
+    .select()
+    .from(items)
+    .where(eq(items.barcode, barcode))
+    .orderBy(desc(items.updated_at))
+    .limit(1);
+  return results[0] ?? null;
+}
+
+// バーコードでアイテムをRelation付きで全フォルダから取得
+export async function fetchItemsByBarcode(barcode: string): Promise<ItemWithRelations[]> {
+  if (!barcode) return [];
+
+  return await db.select({
+    id: items.id,
+    name: items.name,
+    quantity: items.quantity,
+    minQuantity: items.min_quantity,
+    locationName: locations.name,
+    categoryName: categories.name,
+    folderId: items.folder_id,
+    folderName: folders.name,
+    memo: items.memo,
+    updatedAt: items.updated_at,
+    alarmAt: items.alarm_at,
+    barcode: items.barcode,
+    imageUri: items.image_uri,
+  }).from(items)
+    .leftJoin(locations, eq(items.location_id, locations.id))
+    .leftJoin(categories, eq(items.category_id, categories.id))
+    .leftJoin(folders, eq(items.folder_id, folders.id))
+    .where(eq(items.barcode, barcode));
 }
 
 // バーコードでアイテムをRelation付きで取得
 export function useItemsByBarcode(barcode: string) {
   return useQuery({
     queryKey: ['items', 'barcode', barcode],
-    queryFn: async () => {
-      if (!barcode) return [];
-      
-      const query = db.select({
-        id: items.id,
-        name: items.name,
-        quantity: items.quantity,
-        minQuantity: items.min_quantity,
-        locationName: locations.name,
-        categoryName: categories.name,
-        folderId: items.folder_id,
-        folderName: folders.name,
-        memo: items.memo,
-        updatedAt: items.updated_at,
-        alarmAt: items.alarm_at,
-        barcode: items.barcode,
-        imageUri: items.image_uri,
-      }).from(items)
-        .leftJoin(locations, eq(items.location_id, locations.id))
-        .leftJoin(categories, eq(items.category_id, categories.id))
-        .leftJoin(folders, eq(items.folder_id, folders.id))
-        .where(eq(items.barcode, barcode));
-
-      return await query;
-    },
+    queryFn: () => fetchItemsByBarcode(barcode),
   });
 }
 
@@ -178,6 +228,10 @@ export function useUpdateItem(id: string) {
         image_uri: data.imageUri,
       }).where(eq(items.id, id));
 
+      if (currentItem?.image_uri && currentItem.image_uri !== data.imageUri) {
+        deleteImageIfUnused(currentItem.image_uri);
+      }
+
       if (currentItem) {
         if (currentItem.quantity !== data.quantity) {
           await db.insert(logs).values({
@@ -218,45 +272,31 @@ export function useUpdateItem(id: string) {
 }
 
 // アイテムの削除
-export function useDeleteItem(id: string, currentNotificationId?: string | null) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async () => {
-      let notificationId = currentNotificationId;
-      if (notificationId === undefined) {
-        const results = await db.select().from(items).where(eq(items.id, id));
-        notificationId = results[0]?.notification_id;
-      }
-      if (notificationId) {
-        await cancelAlarm(notificationId);
-      }
-      await db.delete(items).where(eq(items.id, id));
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['items'] });
-      queryClient.invalidateQueries({ queryKey: ['logs'] });
-    },
-  });
-}
-
-// アイテムの削除（汎用）
-export function useDeleteItemGeneral() {
+export function useDeleteItem() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, notificationId }: { id: string; notificationId?: string | null }) => {
-      let finalNotificationId = notificationId;
-      if (finalNotificationId === undefined) {
-        const results = await db.select().from(items).where(eq(items.id, id));
-        finalNotificationId = results[0]?.notification_id;
-      }
+      const existing = db
+        .select({ notification_id: items.notification_id, image_uri: items.image_uri })
+        .from(items)
+        .where(eq(items.id, id))
+        .get();
+
+      const finalNotificationId =
+        notificationId !== undefined ? notificationId : existing?.notification_id;
+
       if (finalNotificationId) {
         await cancelAlarm(finalNotificationId);
       }
+
       await db.delete(items).where(eq(items.id, id));
+      deleteImageIfUnused(existing?.image_uri);
     },
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['items'] });
+      queryClient.invalidateQueries({ queryKey: ['item', variables.id] });
       queryClient.invalidateQueries({ queryKey: ['logs'] });
+      queryClient.invalidateQueries({ queryKey: ['logs', 'item', variables.id] });
     },
   });
 }
@@ -267,51 +307,56 @@ export function useUpdateItemQuantity() {
   return useMutation({
     mutationFn: async ({ item, newQuantity }: { item: ItemWithRelations; newQuantity: number }) => {
       const now = new Date().toISOString();
-      await db.update(items)
-        .set({ 
-          quantity: newQuantity, 
-          updated_at: now
-        })
-        .where(eq(items.id, item.id));
+      db.transaction((tx) => {
+        tx.update(items)
+          .set({
+            quantity: newQuantity,
+            updated_at: now,
+          })
+          .where(eq(items.id, item.id))
+          .run();
 
-      await db.insert(logs).values({
-        id: Crypto.randomUUID(),
-        item_id: item.id,
-        log_type: 'update',
-        message: `数量が更新されました: ${item.quantity} → ${newQuantity}`,
-        created_at: now,
-      });
-
-      if (item.quantity >= item.minQuantity && newQuantity < item.minQuantity) {
-        await db.insert(logs).values({
+        tx.insert(logs).values({
           id: Crypto.randomUUID(),
           item_id: item.id,
-          log_type: 'low_stock',
-          message: `${item.name} の在庫が最低数（${item.minQuantity}）を下回りました。現在数: ${newQuantity}`,
+          log_type: 'update',
+          message: `数量が更新されました: ${item.quantity} → ${newQuantity}`,
           created_at: now,
-        });
-      }
+        }).run();
+
+        if (item.quantity >= item.minQuantity && newQuantity < item.minQuantity) {
+          tx.insert(logs).values({
+            id: Crypto.randomUUID(),
+            item_id: item.id,
+            log_type: 'low_stock',
+            message: `${item.name} の在庫が最低数（${item.minQuantity}）を下回りました。現在数: ${newQuantity}`,
+            created_at: now,
+          }).run();
+        }
+      });
     },
     onMutate: async ({ item, newQuantity }) => {
       await queryClient.cancelQueries({ queryKey: ['items'] });
-      const previousItems = queryClient.getQueryData<ItemWithRelations[]>(['items']);
-      
-      if (previousItems) {
-        queryClient.setQueryData<ItemWithRelations[]>(['items'], old => 
-          old ? old.map(i => i.id === item.id ? { ...i, quantity: newQuantity } : i) : []
-        );
-      }
-      return { previousItems };
+      const previousQueries = queryClient.getQueriesData<ItemWithRelations[]>({ queryKey: ['items'] });
+
+      queryClient.setQueriesData<ItemWithRelations[]>(
+        { queryKey: ['items'] },
+        (old) => (Array.isArray(old) ? old.map((i) => (i.id === item.id ? { ...i, quantity: newQuantity } : i)) : old)
+      );
+      return { previousQueries };
     },
-    onError: (err, newTodo, context) => {
-      if (context?.previousItems) {
-        queryClient.setQueryData(['items'], context.previousItems);
+    onError: (err, variables, context) => {
+      if (context?.previousQueries) {
+        for (const [queryKey, data] of context.previousQueries) {
+          queryClient.setQueryData(queryKey, data);
+        }
       }
     },
     onSettled: (data, error, variables) => {
       queryClient.invalidateQueries({ queryKey: ['items'] });
       queryClient.invalidateQueries({ queryKey: ['logs'] });
       if (variables?.item?.id) {
+        queryClient.invalidateQueries({ queryKey: ['item', variables.item.id] });
         queryClient.invalidateQueries({ queryKey: ['logs', 'item', variables.item.id] });
       }
     },

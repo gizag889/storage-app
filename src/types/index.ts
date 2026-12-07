@@ -28,6 +28,8 @@ export type ItemWithRelations = {
   imageUri: string | null;
 };
 
+export type ItemSortOption = 'updated_desc' | 'name_asc' | 'quantity_asc';
+
 export type Folder = {
   id: string;
   name: string;

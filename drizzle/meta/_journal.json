@@ -57,6 +57,20 @@
       "when": 1780364570052,
       "tag": "0007_slippery_shocker",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796672097250,
+      "tag": "0008_supreme_thaddeus_ross",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796672770505,
+      "tag": "0009_exotic_iron_lad",
+      "breakpoints": true
     }
   ]
 }

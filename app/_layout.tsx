@@ -1,7 +1,7 @@
 
 import { Stack } from 'expo-router';
 import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
-import { db } from '../src/db/client';
+import { db, enableForeignKeys } from '../src/db/client';
 import { items, logs } from '../src/db/schema';
 import { eq, lte, isNotNull, and } from 'drizzle-orm';
 import * as Crypto from 'expo-crypto';
@@ -64,6 +64,11 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (success) {
+      try {
+        enableForeignKeys();
+      } catch (err) {
+        console.error('Failed to enable foreign keys:', err);
+      }
       seedDatabase()
         .then(() => setIsSeeded(true))
         .catch((err) => {

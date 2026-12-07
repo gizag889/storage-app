@@ -27,6 +27,8 @@ export function useSaveCategory(onSuccessCallback?: () => void) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['categories'] });
+      queryClient.invalidateQueries({ queryKey: ['items'] });
+      queryClient.invalidateQueries({ queryKey: ['item'] });
       if (onSuccessCallback) onSuccessCallback();
     },
     onError: () => {
@@ -43,6 +45,8 @@ export function useDeleteCategory() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['categories'] });
+      queryClient.invalidateQueries({ queryKey: ['items'] });
+      queryClient.invalidateQueries({ queryKey: ['item'] });
     },
     onError: () => {
       Alert.alert('エラー', '削除に失敗しました');

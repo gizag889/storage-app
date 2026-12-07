@@ -52,9 +52,12 @@ export function FolderBreadcrumbs({ currentFolderId }: FolderBreadcrumbsProps) {
                 onPress={() => {
                   if (isLast) return;
                   if (segment.id === null) {
-                    router.push('/');
+                    router.dismissTo('/');
                   } else {
-                    router.push(`/folder/${segment.id}`);
+                    router.dismissTo({
+                      pathname: '/folder/[id]',
+                      params: { id: segment.id },
+                    });
                   }
                 }}
                 style={styles.touchable}
