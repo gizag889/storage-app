@@ -1,13 +1,21 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { List, Divider, ActivityIndicator, useTheme } from 'react-native-paper';
+import { List, Divider, ActivityIndicator, Snackbar, useTheme } from 'react-native-paper';
 import { router } from 'expo-router';
 import { useExportCsv, useImportCsv } from '../../src/hooks/useCsv';
 
 export default function SettingsScreen() {
   const theme = useTheme();
-  const exportCsv = useExportCsv();
-  const importCsv = useImportCsv();
+  const [snackbarVisible, setSnackbarVisible] = useState(false);
+  const [snackbarMessage, setSnackbarMessage] = useState('');
+
+  const showToast = (message: string) => {
+    setSnackbarMessage(message);
+    setSnackbarVisible(true);
+  };
+
+  const exportCsv = useExportCsv(showToast);
+  const importCsv = useImportCsv(showToast);
 
   const isPending = exportCsv.isPending || importCsv.isPending;
 
@@ -51,6 +59,14 @@ export default function SettingsScreen() {
           disabled={isPending}
         />
       </List.Section>
+
+      <Snackbar
+        visible={snackbarVisible}
+        onDismiss={() => setSnackbarVisible(false)}
+        duration={3000}
+      >
+        {snackbarMessage}
+      </Snackbar>
     </View>
   );
 }

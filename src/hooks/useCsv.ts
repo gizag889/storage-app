@@ -48,7 +48,7 @@ function parseCsvDate(csvDate: string | null): string | null {
   return null;
 }
 
-export function useExportCsv() {
+export function useExportCsv(onSuccessMessage?: (message: string) => void) {
   return useMutation({
     mutationFn: async () => {
       const itemsData = await db.select({
@@ -118,6 +118,9 @@ export function useExportCsv() {
         throw new Error('この端末では共有機能が利用できません');
       }
     },
+    onSuccess: () => {
+      onSuccessMessage?.('CSVのエクスポートが完了しました。');
+    },
     onError: (error) => {
       Alert.alert('エラー', 'CSVのエクスポートに失敗しました。\n' + error.message);
     }
@@ -137,7 +140,7 @@ type ImportCsvResult = {
   failedAlarmCount: number;
 };
 
-export function useImportCsv() {
+export function useImportCsv(onSuccessMessage?: (message: string) => void) {
   const queryClient = useQueryClient();
 
   return useMutation<ImportCsvResult, Error>({
@@ -352,12 +355,11 @@ export function useImportCsv() {
       queryClient.invalidateQueries({ queryKey: ['folder'] });
       queryClient.invalidateQueries({ queryKey: ['logs'] });
       if (result.failedAlarmCount > 0) {
-        Alert.alert(
-          '完了',
-          `CSVのインポートが完了しました。\n（※${result.failedAlarmCount}件のアラーム通知の再登録に失敗しました）`
+        onSuccessMessage?.(
+          `CSVのインポートが完了しました（※${result.failedAlarmCount}件のアラーム通知の再登録に失敗しました）`
         );
       } else {
-        Alert.alert('成功', 'CSVのインポートが完了しました。');
+        onSuccessMessage?.('CSVのインポートが完了しました。');
       }
     },
     onError: (error) => {
