@@ -26,6 +26,7 @@ export const items = sqliteTable(
   {
     id: text('id').primaryKey(),
     name: text('name').notNull(),
+    subtitle: text('subtitle'),
     quantity: integer('quantity').notNull().default(0),
     min_quantity: integer('min_quantity').notNull().default(0),
     location_id: text('location_id').references(() => locations.id, { onDelete: 'set null' }),

@@ -40,6 +40,7 @@ export function ItemForm({
   const { control, handleSubmit, watch, setValue, getValues } = useForm<ItemFormData>({
     defaultValues: {
       name: '',
+      subtitle: '',
       quantity: 0,
       minQuantity: 0,
       memo: '',
@@ -147,6 +148,7 @@ export function ItemForm({
 
       const applyAutofill = () => {
         setValue('name', matched.name);
+        setValue('subtitle', matched.subtitle || '');
         setValue('categoryId', matched.category_id);
 
         const currentImageUri = getValues('imageUri');
@@ -168,6 +170,7 @@ export function ItemForm({
 
       const hasExistingInput =
         Boolean(getValues('name').trim()) ||
+        Boolean(getValues('subtitle').trim()) ||
         Boolean(getValues('categoryId')) ||
         Boolean(getValues('imageUri'));
 
@@ -176,7 +179,7 @@ export function ItemForm({
       } else {
         Alert.alert(
           '既存の商品を検出',
-          `「${matched.name}」の商品名・カテゴリー・画像を反映しますか？`,
+          `「${matched.name}」の商品名・サブタイトル・カテゴリー・画像を反映しますか？`,
           [
             { text: 'バーコードのみ', style: 'cancel' },
             { text: '反映する', onPress: applyAutofill },
@@ -239,6 +242,20 @@ export function ItemForm({
         render={({ field: { onChange, value } }) => (
           <TextInput
             label="アイテム名 (必須)"
+            value={value}
+            onChangeText={onChange}
+            mode="outlined"
+            style={styles.input}
+          />
+        )}
+      />
+
+      <Controller
+        control={control}
+        name="subtitle"
+        render={({ field: { onChange, value } }) => (
+          <TextInput
+            label="サブタイトル (任意)"
             value={value}
             onChangeText={onChange}
             mode="outlined"

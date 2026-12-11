@@ -54,6 +54,7 @@ export function useExportCsv() {
       const itemsData = await db.select({
         id: items.id,
         name: items.name,
+        subtitle: items.subtitle,
         quantity: items.quantity,
         minQuantity: items.min_quantity,
         locationName: locations.name,
@@ -88,6 +89,7 @@ export function useExportCsv() {
       const formattedItems = itemsData.map(item => ({
         '個別id': item.id,
         '名前': item.name,
+        'サブタイトル': item.subtitle ?? '',
         '数量': item.quantity,
         '最低数': item.minQuantity,
         '場所': item.locationName,
@@ -236,6 +238,15 @@ export function useImportCsv() {
           const minQuantity = isNaN(parsedMinQuantity) ? 0 : parsedMinQuantity;
 
           const itemName = row['名前'] || '名称未設定';
+          const hasSubtitleColumn = Object.prototype.hasOwnProperty.call(row, 'サブタイトル');
+          const rawSubtitle =
+            hasSubtitleColumn && typeof row['サブタイトル'] === 'string'
+              ? row['サブタイトル'].trim()
+              : '';
+          const subtitle = hasSubtitleColumn
+            ? (rawSubtitle || null)
+            : (existingItem ? existingItem.subtitle : null);
+
           const alarmAt = parseCsvDate(row['アラーム']);
           const hasAlarmMessageColumn = Object.prototype.hasOwnProperty.call(row, 'アラームメッセージ');
           const rawAlarmMessage =
@@ -255,6 +266,7 @@ export function useImportCsv() {
           if (existingItem) {
             tx.update(items).set({
               name: itemName,
+              subtitle: subtitle,
               quantity: quantity,
               min_quantity: minQuantity,
               location_id: locationId,
@@ -272,6 +284,7 @@ export function useImportCsv() {
             tx.insert(items).values({
               id: itemId,
               name: itemName,
+              subtitle: subtitle,
               quantity: quantity,
               min_quantity: minQuantity,
               location_id: locationId,

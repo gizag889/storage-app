@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { FolderRow } from './FolderRow';
 import { ItemRow } from './ItemRow';
-import { Folder, ItemWithRelations } from '../types';
+import { Folder, ItemWithRelations, ItemDisplayMode } from '../types';
 
 export type ListItem = { type: 'folder'; data: Folder } | { type: 'item'; data: ItemWithRelations };
 
@@ -14,7 +14,7 @@ export type FolderItemListProps = {
   isPending: boolean;
   isFetching: boolean;
   isError: boolean;
-  isDetailed: boolean;
+  displayMode: ItemDisplayMode;
   onRefresh: () => void;
   onFolderDelete: (folder: { id: string; name: string }) => Promise<void>;
   onItemDelete: (item: { id: string; name: string }) => Promise<void>;
@@ -27,7 +27,7 @@ export function FolderItemList({
   isPending,
   isFetching,
   isError,
-  isDetailed,
+  displayMode,
   onRefresh,
   onFolderDelete,
   onItemDelete,
@@ -93,7 +93,7 @@ export function FolderItemList({
           return (
             <ItemRow
               item={item.data}
-              isDetailed={isDetailed}
+              displayMode={displayMode}
               onPress={() => router.push(`/item/${item.data.id}`)}
               onDelete={onItemDelete}
               handleQuantityChange={onQuantityChange}

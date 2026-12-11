@@ -23,6 +23,7 @@ export default function AddItemScreen() {
   return (
     <ItemForm
       defaultValues={{
+        quantity: 1,
         folderId: folderId || null,
         barcode: barcode || null,
       }}

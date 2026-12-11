@@ -3,7 +3,7 @@ import { View, StyleSheet, Alert } from 'react-native';
 import { Snackbar } from 'react-native-paper';
 import { QuickScanModal } from './QuickScanModal';
 import * as Haptics from 'expo-haptics';
-import { ItemWithRelations, ItemSortOption } from '../types';
+import { ItemWithRelations, ItemSortOption, ItemDisplayMode } from '../types';
 import { useItems, useUpdateItemQuantity, useDeleteItem } from '../hooks/useItems';
 import { useFolder } from '../hooks/useFolders';
 import { useFolderOperations } from '../hooks/useFolderOperations';
@@ -32,7 +32,7 @@ export function FolderView({ folderId, initialSearchQuery = '', onItemDeleteCall
   }, [initialSearchQuery]);
 
   const [fabOpen, setFabOpen] = useState(false);
-  const [isDetailed, setIsDetailed] = useState(false);
+  const [displayMode, setDisplayMode] = useState<ItemDisplayMode>('compact');
   const [sortBy, setSortBy] = useState<ItemSortOption>('updated_desc');
   const [onlyLowStock, setOnlyLowStock] = useState(false);
 
@@ -116,13 +116,29 @@ export function FolderView({ folderId, initialSearchQuery = '', onItemDeleteCall
       ? '在庫不足のアイテムはありません'
       : undefined;
 
+  const handleCycleDisplayMode = () => {
+    const nextModeMap: Record<ItemDisplayMode, ItemDisplayMode> = {
+      compact: 'detailed',
+      detailed: 'minimal',
+      minimal: 'compact',
+    };
+    const labelMap: Record<ItemDisplayMode, string> = {
+      detailed: '詳細表示に切り替えました',
+      minimal: '最小表示に切り替えました',
+      compact: '簡易表示に切り替えました',
+    };
+    const nextMode = nextModeMap[displayMode];
+    setDisplayMode(nextMode);
+    showToast(labelMap[nextMode]);
+  };
+
   return (
     <View style={styles.container}>
       <FolderHeader
         folderId={folderId}
         folderName={currentFolder?.name}
-        isDetailed={isDetailed}
-        onToggleDetailed={() => setIsDetailed(!isDetailed)}
+        displayMode={displayMode}
+        onCycleDisplayMode={handleCycleDisplayMode}
         onRefresh={refetchAll}
         isFetching={isFetching}
       />
@@ -146,7 +162,7 @@ export function FolderView({ folderId, initialSearchQuery = '', onItemDeleteCall
         isPending={isPending}
         isFetching={isFetching}
         isError={isError}
-        isDetailed={isDetailed}
+        displayMode={displayMode}
         onRefresh={refetchAll}
         onFolderDelete={handleFolderDelete}
         onItemDelete={handleLongPressDelete}

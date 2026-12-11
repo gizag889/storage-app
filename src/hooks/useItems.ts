@@ -34,6 +34,7 @@ export function useItems(
       const baseQuery = db.select({
         id: items.id,
         name: items.name,
+        subtitle: items.subtitle,
         quantity: items.quantity,
         minQuantity: items.min_quantity,
         locationName: locations.name,
@@ -55,6 +56,7 @@ export function useItems(
       if (searchQuery) {
         const searchCondition = or(
           like(items.name, `%${searchQuery}%`),
+          like(items.subtitle, `%${searchQuery}%`),
           like(locations.name, `%${searchQuery}%`),
           like(categories.name, `%${searchQuery}%`),
           like(folders.name, `%${searchQuery}%`),
@@ -109,6 +111,7 @@ export async function fetchItemsByBarcode(barcode: string): Promise<ItemWithRela
   return await db.select({
     id: items.id,
     name: items.name,
+    subtitle: items.subtitle,
     quantity: items.quantity,
     minQuantity: items.min_quantity,
     locationName: locations.name,
@@ -163,6 +166,7 @@ export function useAddItem() {
       await db.insert(items).values({
         id: newItemId,
         name: data.name,
+        subtitle: data.subtitle.trim() || null,
         quantity: data.quantity,  
         min_quantity: data.minQuantity,
         location_id: data.locationId,
@@ -214,6 +218,7 @@ export function useUpdateItem(id: string) {
       const now = new Date().toISOString();
       await db.update(items).set({
         name: data.name,
+        subtitle: data.subtitle.trim() || null,
         quantity: data.quantity,
         min_quantity: data.minQuantity,
         location_id: data.locationId,

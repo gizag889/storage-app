@@ -17,7 +17,7 @@ export function ItemSearchBar({
   hideInput = false,
   isFetching = false,
   isPending = false,
-  placeholder = "アイテム名、場所、カテゴリー、バーコードで検索",
+  placeholder = "アイテム名、サブタイトル、場所、カテゴリー、バーコードで検索",
 }: ItemSearchBarProps) {
   const theme = useTheme();
 

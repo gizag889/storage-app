@@ -1,5 +1,6 @@
 export type ItemFormData = {
   name: string;
+  subtitle: string;
   quantity: number;
   minQuantity: number;
   memo: string;
@@ -15,6 +16,7 @@ export type ItemFormData = {
 export type ItemWithRelations = {
   id: string;
   name: string;
+  subtitle: string | null;
   quantity: number;
   minQuantity: number;
   locationName: string | null;
@@ -29,6 +31,8 @@ export type ItemWithRelations = {
 };
 
 export type ItemSortOption = 'updated_desc' | 'name_asc' | 'quantity_asc';
+
+export type ItemDisplayMode = 'minimal' | 'compact' | 'detailed';
 
 export type Folder = {
   id: string;

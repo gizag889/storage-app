@@ -53,28 +53,35 @@ export default function SelectItemScreen() {
           <List.Item
             title={item.name}
             description={() => (
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4, flexWrap: 'wrap' }}>
-                <Chip 
-                  compact 
-                  style={{ marginRight: 8, marginBottom: 4 }} 
-                  icon="package"
-                >
-                  <Text>数量: </Text>
-                  <Text style={item.quantity < item.minQuantity ? { color: theme.colors.error } : undefined}>
-                    {item.quantity}
+              <View>
+                {item.subtitle ? (
+                  <Text variant="bodySmall" numberOfLines={1} style={{ color: '#555', marginTop: 2, marginBottom: 4 }}>
+                    {item.subtitle}
                   </Text>
-                  <Text> / {item.minQuantity}</Text>
-                </Chip>
-                {item.locationName && (
-                  <Chip compact style={{ marginRight: 8, marginBottom: 4 }} icon="map-marker">
-                    {item.locationName}
+                ) : null}
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4, flexWrap: 'wrap' }}>
+                  <Chip 
+                    compact 
+                    style={{ marginRight: 8, marginBottom: 4 }} 
+                    icon="package"
+                  >
+                    <Text>数量: </Text>
+                    <Text style={item.quantity < item.minQuantity ? { color: theme.colors.error } : undefined}>
+                      {item.quantity}
+                    </Text>
+                    <Text> / {item.minQuantity}</Text>
                   </Chip>
-                )}
-                {item.categoryName && (
-                  <Chip compact style={{ marginRight: 8, marginBottom: 4 }} icon="shape">
-                    {item.categoryName}
-                  </Chip>
-                )}
+                  {item.locationName && (
+                    <Chip compact style={{ marginRight: 8, marginBottom: 4 }} icon="map-marker">
+                      {item.locationName}
+                    </Chip>
+                  )}
+                  {item.categoryName && (
+                    <Chip compact style={{ marginRight: 8, marginBottom: 4 }} icon="shape">
+                      {item.categoryName}
+                    </Chip>
+                  )}
+                </View>
               </View>
             )}
             onPress={() => handleSelectItem(item)}

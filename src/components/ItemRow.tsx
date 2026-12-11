@@ -4,20 +4,22 @@ import { List, Chip, Text, useTheme, IconButton } from 'react-native-paper';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { formatDate } from '../utils/date';
-import { ItemWithRelations } from '../types';
+import { ItemWithRelations, ItemDisplayMode } from '../types';
 import { QuantityCounter } from './QuantityCounter';
 import { router } from 'expo-router';
 import { DeleteConfirmDialog } from './DeleteConfirmDialog';
 
 interface ItemRowProps {
   item: ItemWithRelations;
-  isDetailed: boolean;
+  displayMode: ItemDisplayMode;
   onPress: () => void;
   onDelete: (item: { id: string; name: string }) => Promise<void>;
   handleQuantityChange: (item: ItemWithRelations, newQuantity: number) => void;
 }
 
-export function ItemRow({ item, isDetailed, onPress, onDelete, handleQuantityChange }: ItemRowProps) {
+export function ItemRow({ item, displayMode, onPress, onDelete, handleQuantityChange }: ItemRowProps) {
+  const isDetailed = displayMode === 'detailed';
+  const isMinimal = displayMode === 'minimal';
   const theme = useTheme();
   const slideAnim = useRef(new Animated.Value(0)).current;
   const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
@@ -79,59 +81,80 @@ export function ItemRow({ item, isDetailed, onPress, onDelete, handleQuantityCha
       <Animated.View style={{ transform: [{ translateX: slideAnim }], backgroundColor: '#fff', zIndex: 2 }}>
         <List.Item
           title={item.name}
-          left={() => (
-            <View style={styles.listItemImageContainer}>
-              {item.imageUri ? (
-                <Image source={{ uri: item.imageUri }} style={styles.listItemImage} contentFit="cover" />
-              ) : (
-                <View style={styles.listItemNoImage}>
-                  <Text style={{color: '#999', fontSize: 10}}>No Image</Text>
-                </View>
-              )}
-            </View>
-          )}
-          description={() => (
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4, flexWrap: 'wrap' }}>
-              {item.categoryName && (
-                <Chip 
-                  compact 
-                  style={{ marginRight: 8, marginBottom: 4 }} 
-                  icon="shape"
-                  onPress={() => router.push({ pathname: '/', params: { q: item.categoryName } })}
-                >
-                  {item.categoryName}
-                </Chip>
-              )}
-              {item.locationName && (
-                <Chip 
-                  compact 
-                  style={{ marginRight: 8, marginBottom: 4 }} 
-                  icon="map-marker"
-                  onPress={() => router.push({ pathname: '/', params: { q: item.locationName } })}
-                >
-                  {item.locationName}
-                </Chip>
-              )}
-              {isDetailed && item.memo && (
-                <Text variant="bodySmall" numberOfLines={1} style={{ color: 'gray', marginRight: 8, marginBottom: 4 }}>
-                  {item.memo}
-                </Text>
-              )}
-              {item.alarmAt && (
-                <Chip compact style={{ marginRight: 8, marginBottom: 4, backgroundColor: '#fff3e0' }} icon="bell">
-                  {formatDate(item.alarmAt)}
-                </Chip>
-              )}
-              {isDetailed && item.barcode && (
-                <Chip compact style={{ marginRight: 8, marginBottom: 4 }} icon="barcode">
-                  {item.barcode}
-                </Chip>
-              )}
-              <Text variant="bodySmall" style={{ color: 'gray', fontSize: 11, marginBottom: 4 }}>
-                更新: {formatDate(item.updatedAt)}
-              </Text>
-            </View>
-          )}
+          left={
+            isMinimal
+              ? undefined
+              : () => (
+                  <View style={styles.listItemImageContainer}>
+                    {item.imageUri ? (
+                      <Image source={{ uri: item.imageUri }} style={styles.listItemImage} contentFit="cover" />
+                    ) : (
+                      <View style={styles.listItemNoImage}>
+                        <Text style={{ color: '#999', fontSize: 10 }}>No Image</Text>
+                      </View>
+                    )}
+                  </View>
+                )
+          }
+          description={
+            isMinimal
+              ? item.subtitle
+                ? () => (
+                    <Text variant="bodySmall" numberOfLines={1} style={styles.subtitle}>
+                      {item.subtitle}
+                    </Text>
+                  )
+                : undefined
+              : () => (
+                  <View>
+                    {item.subtitle ? (
+                      <Text variant="bodySmall" numberOfLines={1} style={styles.subtitle}>
+                        {item.subtitle}
+                      </Text>
+                    ) : null}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4, flexWrap: 'wrap' }}>
+                      {item.categoryName && (
+                        <Chip 
+                          compact 
+                          style={{ marginRight: 8, marginBottom: 4 }} 
+                          icon="shape"
+                          onPress={() => router.push({ pathname: '/', params: { q: item.categoryName } })}
+                        >
+                          {item.categoryName}
+                        </Chip>
+                      )}
+                      {item.locationName && (
+                        <Chip 
+                          compact 
+                          style={{ marginRight: 8, marginBottom: 4 }} 
+                          icon="map-marker"
+                          onPress={() => router.push({ pathname: '/', params: { q: item.locationName } })}
+                        >
+                          {item.locationName}
+                        </Chip>
+                      )}
+                      {isDetailed && item.memo && (
+                        <Text variant="bodySmall" numberOfLines={1} style={{ color: 'gray', marginRight: 8, marginBottom: 4 }}>
+                          {item.memo}
+                        </Text>
+                      )}
+                      {item.alarmAt && (
+                        <Chip compact style={{ marginRight: 8, marginBottom: 4, backgroundColor: '#fff3e0' }} icon="bell">
+                          {formatDate(item.alarmAt)}
+                        </Chip>
+                      )}
+                      {isDetailed && item.barcode && (
+                        <Chip compact style={{ marginRight: 8, marginBottom: 4 }} icon="barcode">
+                          {item.barcode}
+                        </Chip>
+                      )}
+                      <Text variant="bodySmall" style={{ color: 'gray', fontSize: 11, marginBottom: 4 }}>
+                        更新: {formatDate(item.updatedAt)}
+                      </Text>
+                    </View>
+                  </View>
+                )
+          }
           right={() => (
             <QuantityCounter 
               value={item.quantity} 
@@ -176,5 +199,10 @@ const styles = StyleSheet.create({
   },
   deleteIconButton: {
     margin: 0,
+  },
+  subtitle: {
+    color: '#555',
+    marginTop: 2,
+    marginBottom: 2,
   },
 });

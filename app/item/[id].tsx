@@ -37,6 +37,7 @@ export default function EditItemScreen() {
     if (!itemData) return undefined;
     return {
       name: itemData.name,
+      subtitle: itemData.subtitle || '',
       quantity: itemData.quantity,
       minQuantity: itemData.min_quantity,
       memo: itemData.memo || '',
